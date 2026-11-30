@@ -13,6 +13,9 @@ const VALOR_NO_INDICADO = "No indicado";
 // Mismo límite que la columna comentario VARCHAR(100) del backend.
 const MAX_CARACTERES_COMENTARIO_RESERVA = 100;
 
+// El motivo libre (sin tarifas cargadas) comparte el mismo techo de 100 caracteres.
+const MAX_CARACTERES_MOTIVO_RESERVA = 100;
+
 function esNoIndicado(valor) {
   if (valor === null || valor === undefined) return true;
   const texto = String(valor).trim().toLowerCase();
@@ -24,4 +27,4 @@ function valorEditableReserva(valor) {
   return esNoIndicado(valor) ? "" : String(valor);
 }
 
-export { VALOR_NO_INDICADO, MAX_CARACTERES_COMENTARIO_RESERVA, esNoIndicado, valorEditableReserva };
+export { VALOR_NO_INDICADO, MAX_CARACTERES_COMENTARIO_RESERVA, MAX_CARACTERES_MOTIVO_RESERVA, esNoIndicado, valorEditableReserva };

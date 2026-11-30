@@ -22,6 +22,10 @@ import { SelectDinamic } from "@/Componentes/SelectDinamic";
 import { AppointmentDrawer } from "@/Componentes/AppointmentDrawer";
 import { AppointmentCard } from "@/Componentes/AppointmentCard";
 import { StatusFilterChips } from "@/Componentes/StatusFilterChips";
+import { VistaPanoramicaDiaria } from "@/Componentes/VistaPanoramicaDiaria";
+import { PagoEnCursoEvent } from "@/Componentes/PagoEnCursoEvent";
+import { expandirBloqueosPorDia } from "@/lib/bloqueos";
+import { reservaVisibleConFiltros } from "@/lib/estadosReserva";
 import { getStateTokens } from "@/lib/designTokens";
 import { TIPOS_DOCUMENTO, esDocumentoExtranjero } from "@/lib/rut";
 import { tomarPacienteParaAgendar } from "@/lib/agendarPaciente";
@@ -330,6 +334,16 @@ function CalendarioContent() {
     const [esMobile, setEsMobile] = useState(false);
     const [monthPopover, setMonthPopover] = useState(null);
     const lastClickPos = useRef({ x: 0, y: 0 });
+    // Contador que la vista panorámica observa para recargarse: cada vez que
+    // refrescarCalendario trae datos nuevos (crear/modificar/cancelar una
+    // reserva o bloqueo) la panorámica también debe refrescar los suyos.
+    const [panoramicaTick, setPanoramicaTick] = useState(0);
+
+    // Profesional DESTINO del drawer de creación: vacío = el seleccionado en el
+    // selector de agenda. La vista panorámica lo fija al profesional de la
+    // columna donde se hizo clic, para que la reserva se cree en SU agenda y no
+    // en la que tenga activa el calendario.
+    const [idProfesionalPopup, setIdProfesionalPopup] = useState("");
 
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -376,7 +390,7 @@ function CalendarioContent() {
     const [id_reserva, setid_reserva] = useState(0);
     const [monto_reserva, setMontoReserva] = useState("");
     const [motivo_reserva, setMotivoReserva] = useState("");
-    const [listaTarifasProfesional, setListaTarifasProfesional] = useState([]);
+    const [todasLasTarifas, setTodasLasTarifas] = useState([]);
     const [dataAgenda, setDataAgenda] = useState([]);
     const [dataBloqueos, setDataBloqueos] = useState([]);
     const [listaProfesionales, setListaProfesionales] = useState([]);
@@ -449,7 +463,8 @@ function CalendarioContent() {
             const mobile = window.innerWidth < 768;
             setEsMobile(mobile);
             setCurrentView((prev) => {
-                if (mobile && prev !== "day") {
+                // La panorámica es una vista diaria: se conserva también en mobile.
+                if (mobile && prev !== "day" && prev !== "panoramica") {
                     return "day";
                 }
                 return prev;
@@ -479,25 +494,23 @@ function CalendarioContent() {
         }
     }
 
-    async function cargarTarifasPorProfesional(profesionalId) {
+    // NICODEX: carga el catalogo completo de tarifas activas de la clinica
+    // (GET /tarifasProfesional/seleccionarTodasTarifasConNombres). Cada fila trae
+    // idCategoriaAtencion, descripcionCategoria, nombreServicio y precio. Se carga
+    // una sola vez; el listado que consume el drawer se filtra por la categoria de
+    // la agenda destino en el memo "listaTarifasProfesional".
+    async function cargarTodasLasTarifas() {
         try {
-            if (!profesionalId) {
-                setListaTarifasProfesional([]);
-                return;
-            }
-            const res = await fetch(`${API}/tarifasProfesional/seleccionarTarifasPorProfesional`, {
-                method: "POST",
-                headers: { Accept: "application/json", "Content-Type": "application/json" },
+            const res = await fetch(`${API}/tarifasProfesional/seleccionarTodasTarifasConNombres`, {
+                method: "GET",
+                headers: { Accept: "application/json" },
                 mode: "cors",
-                body: JSON.stringify({ profesional_id: Number(profesionalId) })
             });
-            if (!res.ok) { setListaTarifasProfesional([]); return; }
+            if (!res.ok) return;
             const data = await res.json();
-            if (Array.isArray(data)) setListaTarifasProfesional(data);
-            else setListaTarifasProfesional([]);
+            if (Array.isArray(data)) setTodasLasTarifas(data);
         } catch (err) {
-            console.log("No se pudo cargar tarifas del profesional:", err);
-            setListaTarifasProfesional([]);
+            console.log("No se pudo cargar el catalogo de tarifas:", err);
         }
     }
 
@@ -539,11 +552,26 @@ function CalendarioContent() {
         if (!usuarioCargado) return;
         seleccionarTodosProfesionalesCalendario();
         cargarListaPrestaciones(); // Carga servicios para el dropdown de tipo de consulta
+        cargarTodasLasTarifas();   // Carga el catalogo de tarifas para el drawer
     }, [usuarioCargado, idProfesionalAgendaAsignada]);
 
-    useEffect(() => {
-        cargarTarifasPorProfesional(id_profesional);
-    }, [id_profesional]);
+    // NICODEX: tarifas que el drawer ofrece para el DESTINO de la reserva: las de
+    // la categoria de la agenda destino (la columna clickeada en la panoramica, o
+    // la agenda activa si el drawer salio de la grilla). Si el destino no tiene
+    // categoria asignada, no se ofrecen tarifas y el drawer cae a motivo libre.
+    const listaTarifasProfesional = useMemo(() => {
+        const idDestino = normalizarIdProfesional(idProfesionalPopup || id_profesional);
+        if (!idDestino) return [];
+
+        const categoriaDestino = listaProfesionales.find(
+            (p) => normalizarIdProfesional(p.id_profesional) === idDestino
+        )?.idCategoriaAtencion;
+        if (!categoriaDestino) return [];
+
+        return todasLasTarifas.filter(
+            (tarifa) => String(tarifa.idCategoriaAtencion) === String(categoriaDestino)
+        );
+    }, [todasLasTarifas, listaProfesionales, idProfesionalPopup, id_profesional]);
 
 
 
@@ -555,14 +583,21 @@ function CalendarioContent() {
         return `${partes[2]}/${partes[1]}/${partes[0]}`;
     }
 
-    function abrirModalBloqueo(bloqueo) {
+    // El nombre del profesional del modal es opcional: la grilla no lo pasa y
+    // muestra el profesional seleccionado; la vista panorámica diaria sí lo
+    // pasa (el bloqueo pertenece a la columna donde se hizo clic).
+    const [nombreProfesionalModal, setNombreProfesionalModal] = useState("");
+
+    function abrirModalBloqueo(bloqueo, nombreProfesional = null) {
         setBloqueoSeleccionado(bloqueo);
+        setNombreProfesionalModal(String(nombreProfesional ?? "").trim());
         setModalBloqueoAbierto(true);
     }
 
     function cerrarModalBloqueo() {
         setModalBloqueoAbierto(false);
         setBloqueoSeleccionado(null);
+        setNombreProfesionalModal("");
     }
 
     function formatearFechaLocal(d) {
@@ -581,7 +616,7 @@ function CalendarioContent() {
         siguienteFecha.setFullYear(year, month - 1, day);
         siguienteFecha.setHours(0, 0, 0, 0);
         setCurrentDate(siguienteFecha);
-        setCurrentView("day");
+        setCurrentView((prev) => (prev === "panoramica" ? "panoramica" : "day"));
     }
 
     function convertirAFechaCalendario(fechaISO, hora) {
@@ -845,7 +880,10 @@ function CalendarioContent() {
             const horario = event.start && event.end
                 ? `${formatHoraCorta(event.start)} - ${formatHoraCorta(event.end)}`
                 : "";
-            return [nombre, apellido, horario].filter(Boolean).join(" | ");
+            // El comentario entra al tooltip: en citas cortas no cabe en la
+            // lámina y así queda a la vista igual ("No indicado" no se muestra).
+            const comentario = valorEditableReserva(event.resource?.comentario).trim();
+            return [nombre, apellido, horario, comentario].filter(Boolean).join(" | ");
         }
 
         return event?.title || "";
@@ -871,6 +909,7 @@ function CalendarioContent() {
     }
 
     function limpiarSeleccionTemporal() {
+        setIdProfesionalPopup("");
         setSelectionPreview(null);
         setSelectionDraft(null);
         setFloatingDraft(null);
@@ -894,10 +933,14 @@ function CalendarioContent() {
         });
     }
 
-    function abrirPopupSeleccion(slotInfo) {
+    // destino: { id, nombre } del profesional de la columna clickeada en la
+    // panorámica. Sin destino, el drawer crea en la agenda activa (comportamiento
+    // de la grilla de react-big-calendar).
+    function abrirPopupSeleccion(slotInfo, destino = null) {
         const start = slotInfo.start ?? slotInfo;
         const end = slotInfo.end ?? slotInfo;
         setPopupMode("create");
+        setIdProfesionalPopup(destino?.id ? String(destino.id) : "");
 
         setfechaInicio(formatearFechaLocal(start));
         setHoraInicio(start.toTimeString().slice(0, 8));
@@ -907,7 +950,7 @@ function CalendarioContent() {
         const nextDraft = {
             start,
             end,
-            profesional: obtenerNombreProfesionalSeleccionado(),
+            profesional: destino?.nombre || obtenerNombreProfesionalSeleccionado(),
             estadoReserva: "reservada",
             id_reserva: null,
         };
@@ -1229,6 +1272,9 @@ function CalendarioContent() {
             setDataBloqueos(Array.isArray(bloqueos) ? bloqueos : []);
         }
 
+        // La vista panorámica diaria carga sus propios datos (todos los
+        // profesionales); el tick la avisa de que hubo cambios.
+        setPanoramicaTick((t) => t + 1);
     }
 
     useEffect(() => {
@@ -1308,7 +1354,14 @@ function CalendarioContent() {
 
     // prestacion, modalidad, prevision y comentario vienen del popupForm. prestacion
     // y modalidad esperan su migración (ver guía más arriba); prevision y comentario ya se guardan.
-    async function insertarNuevaReserva(nombrePaciente, apellidoPaciente, rut, telefono, email, fechaInicio, horaInicio, fechaFinalizacion, horaFinalizacion, id_profesional, prestacion = "", modalidad = "presencial", monto_reserva = "", motivo_reserva = "", prevision = "", comentario = "", tipo_documento = TIPOS_DOCUMENTO.RUT) {
+    // opciones.nombreProfesional: nombre ya resuelto del profesional destino
+    // (la panorámica lo trae de su columna; para profesionales dados de baja el
+    // mapa de la agenda activa puede no tenerlo).
+    // opciones.omitirChequeoLocal: se salta isOverlapping, que mira SOLO la agenda
+    // cargada (la del profesional activo). Al crear desde la panorámica en otra
+    // columna esa agenda no es la correcta: la panorámica ya validó el choque
+    // contra SU columna y el backend vuelve a rechazar conflictos de todas formas.
+    async function insertarNuevaReserva(nombrePaciente, apellidoPaciente, rut, telefono, email, fechaInicio, horaInicio, fechaFinalizacion, horaFinalizacion, id_profesional, prestacion = "", modalidad = "presencial", monto_reserva = "", motivo_reserva = "", prevision = "", comentario = "", tipo_documento = TIPOS_DOCUMENTO.RUT, opciones = {}) {
         try {
             const rutLimpio = normalizarRut(rut);
             if (
@@ -1321,9 +1374,10 @@ function CalendarioContent() {
                 !fechaFinalizacion ||
                 !horaFinalizacion ||
                 !id_profesional ||
-                !String(motivo_reserva ?? "").trim()
+                !String(motivo_reserva ?? "").trim() ||
+                !String(monto_reserva ?? "").trim()
             ) {
-                toast.error('Debe llenar todos los campos');
+                toast.error('Debe llenar todos los campos, incluido el monto de la reserva.');
                 return false;
             }
             const correoNormalizado = normalizarCorreoOpcional(email);
@@ -1347,13 +1401,13 @@ function CalendarioContent() {
                 toast.error("No es posible en fechas irreales");
                 return false;
             }
-            if (isOverlapping(inicio, final)) {
+            if (!opciones.omitirChequeoLocal && isOverlapping(inicio, final)) {
                 toast.error('Esta hora tiene un bloqueo u hora preexistente.');
                 return false;
             }
 
             if (fechaInicio === fechaFinalizacion) {
-                const nombreProfesional = obtenerNombreProfesionalParaEnvio(id_profesional);
+                const nombreProfesional = opciones.nombreProfesional || obtenerNombreProfesionalParaEnvio(id_profesional);
 
                 if (!nombreProfesional) {
                     toast.error("No fue posible identificar el profesional seleccionado. Vuelve a seleccionar la agenda.");
@@ -1371,6 +1425,13 @@ function CalendarioContent() {
                 const respuestaBackend = await res.json();
                 if (!res.ok && respuestaBackend.message === "conflicto") {
                     toast.error("No puede agendar una hora que ya está ocupada.");
+                    return false;
+                }
+                // "sindata": al backend le llegó un campo obligatorio vacío (hoy el
+                // caso típico es monto_reserva en blanco). Sin esto el fallo era
+                // silencioso: ninguna rama mostraba error y el usuario no veia nada.
+                if (!res.ok) {
+                    toast.error("Falta información del agendamiento. Revisa el monto y los campos del formulario.");
                     return false;
                 }
                 if (respuestaBackend.message === true) {
@@ -1599,6 +1660,39 @@ function CalendarioContent() {
         );
     }
 
+    // Arrastrar una cita en la panorámica: cambia horario y/o profesional (la
+    // columna donde se soltó). Mismo guardado que mover en la grilla semanal
+    // (actualizarInformacionReserva), solo que el destino es la columna.
+    // Los choques contra la columna destino ya se validaron en la panorámica;
+    // el backend vuelve a rechazar conflictos de todas formas.
+    async function moverReservaDesdePanoramica(reserva, idProfesionalDestino, nombreProfesionalDestino, start, end) {
+        if (!reserva?.id_reserva) return toast.error("No fue posible identificar la reserva a mover.");
+        if (Number(reserva.estadoPeticion) === 3) {
+            toast("Esta reserva está en proceso de pago y no puede ser movida.", { icon: "🔒" });
+            return;
+        }
+
+        await actualizarInformacionReserva(
+            reserva.nombrePaciente,
+            reserva.apellidoPaciente,
+            reserva.rut,
+            reserva.telefono,
+            reserva.email,
+            formatearFechaLocal(start),
+            start.toTimeString().slice(0, 8),
+            formatearFechaLocal(end),
+            end.toTimeString().slice(0, 8),
+            reserva.estadoReserva,
+            idProfesionalDestino,
+            reserva.id_reserva,
+            nombreProfesionalDestino || reserva._nombreProfesional || "",
+            reserva.monto_reserva || "",
+            reserva.motivo_reserva || "",
+            valorEditableReserva(reserva.prevision),
+            valorEditableReserva(reserva.comentario)
+        );
+    }
+
     async function insertarBloqueoHorario(idProf, fechaInicio, horaInicio, fechaFinalizacion, horaFinalizacion, motivo) {
         try {
             if (!idProf) {
@@ -1682,47 +1776,14 @@ function CalendarioContent() {
         next: "Siguiente", previous: "Anterior", today: "Hoy", month: "Mes", week: "Semana", day: "Día", agenda: "Agenda", noEventsInRange: "No hay eventos",
     }), []);
 
+    // Las vistas de react-big-calendar no incluyen "panoramica": esa vista se
+    // renderiza aparte (es un calendario de recursos propio, no una vista de rbc).
     const vistasDisponibles = esMobile ? ["day"] : ["month", "week", "day", "agenda"];
-    const vistaActiva = esMobile ? "day" : currentView;
+    const vistaActiva = esMobile && currentView !== "panoramica" ? "day" : currentView;
 
-    // Expande bloqueos multi-día en segmentos por día para que
-    // react-big-calendar los muestre en la grilla horaria (no en all-day).
-    // Cada día del rango usa el MISMO horario (horaInicio → horaFinalizacion).
-    function expandirBloqueosPorDia(bloqueos) {
-        const resultado = [];
-        for (const bloqueo of bloqueos) {
-            const horaIni = bloqueo.horaInicio ?? "00:00:00";
-            const horaFin = bloqueo.horaFinalizacion ?? "23:59:00";
-            const fechaIniStr = (bloqueo.fechaInicio ?? "").slice(0, 10);
-            const fechaFinStr = (bloqueo.fechaFinalizacion ?? "").slice(0, 10);
-
-            const primerDia = new Date(fechaIniStr + "T00:00:00");
-            const ultimoDia = new Date(fechaFinStr + "T00:00:00");
-
-            if (isNaN(primerDia.getTime()) || isNaN(ultimoDia.getTime())) continue;
-
-            let cursor = new Date(primerDia);
-            while (cursor <= ultimoDia) {
-                const y = cursor.getFullYear();
-                const m = String(cursor.getMonth() + 1).padStart(2, "0");
-                const d = String(cursor.getDate()).padStart(2, "0");
-                const fechaDia = `${y}-${m}-${d}`;
-
-                resultado.push({
-                    id_bloqueo: bloqueo.id_bloqueo,
-                    title: bloqueo.motivo || "Sin motivo",
-                    start: new Date(`${fechaDia}T${horaIni}`),
-                    end: new Date(`${fechaDia}T${horaFin}`),
-                    allDay: false,
-                    tipo: "bloqueo",
-                    resource: bloqueo,
-                });
-
-                cursor = new Date(y, cursor.getMonth(), cursor.getDate() + 1, 0, 0, 0);
-            }
-        }
-        return resultado;
-    }
+    // Expande bloqueos multi-día en segmentos por día para que react-big-calendar
+    // los muestre en la grilla horaria (no en all-day). La implementación vive en
+    // lib/bloqueos.js y también la usa la vista panorámica diaria.
 
     useEffect(() => {
         // Resuelve el nombre del profesional para cada cita.
@@ -2089,6 +2150,14 @@ function CalendarioContent() {
 
     async function confirmarAgendamientoDesdePopup() {
         if (!selectionDraft) return;
+        // El destino real de la reserva: la columna de la panorámica si se abrió
+        // desde ahí, o el profesional activo si el drawer salió de la grilla.
+        const idProfesionalDestino = idProfesionalPopup || id_profesional;
+        // "Sin profesional" es el relleno del mapa de nombres: no viaja al backend;
+        // se resuelve contra la lista (y si tampoco está, el guardado avisa).
+        const nombreProfesionalDestino = selectionDraft.profesional && selectionDraft.profesional !== "Sin profesional"
+            ? selectionDraft.profesional
+            : obtenerNombreProfesionalParaEnvio(idProfesionalDestino);
         const created = await insertarNuevaReserva(
             popupForm.nombrePaciente,
             popupForm.apellidoPaciente,
@@ -2099,14 +2168,18 @@ function CalendarioContent() {
             selectionDraft.start.toTimeString().slice(0, 8),
             formatearFechaLocal(selectionDraft.end),
             selectionDraft.end.toTimeString().slice(0, 8),
-            id_profesional,
+            idProfesionalDestino,
             popupForm.prestacion ?? "",
             popupForm.modalidad ?? "presencial",
             popupForm.monto_reserva ?? "",
             popupForm.motivo_reserva ?? "",
             popupForm.prevision ?? "",
             popupForm.comentario ?? "",
-            popupForm.tipo_documento
+            popupForm.tipo_documento,
+            {
+                nombreProfesional: nombreProfesionalDestino,
+                omitirChequeoLocal: Boolean(idProfesionalPopup) && idProfesionalPopup !== id_profesional,
+            }
         );
         if (created) {
             // Defensa adicional: aunque el botón "Agendar" ya queda deshabilitado en el
@@ -2126,8 +2199,8 @@ function CalendarioContent() {
                     correoNormalizado: normalizarCorreoOpcional(popupForm.email),
                     horaInicioStr: selectionDraft.start.toTimeString().slice(0, 8),
                     horaFinalizacionStr: selectionDraft.end.toTimeString().slice(0, 8),
-                    id_profesional,
-                    nombreProfesional: obtenerNombreProfesionalParaEnvio(id_profesional),
+                    id_profesional: idProfesionalDestino,
+                    nombreProfesional: nombreProfesionalDestino,
                     prestacion: popupForm.prestacion ?? "",
                     modalidad: popupForm.modalidad ?? "presencial",
                     monto_reserva: popupForm.monto_reserva ?? "",
@@ -2256,6 +2329,7 @@ function CalendarioContent() {
             if (e.key === "2") { setCurrentView(esMobile ? "day" : "week"); return; }
             if (e.key === "3") { setCurrentView("day"); return; }
             if (e.key === "4") { setCurrentView(esMobile ? "day" : "agenda"); return; }
+            if (e.key === "5") { setCurrentView("panoramica"); return; }
         }
         window.addEventListener("keydown", handleKeyboard);
         return () => window.removeEventListener("keydown", handleKeyboard);
@@ -2264,27 +2338,14 @@ function CalendarioContent() {
     // ── Estado para filtros ─────────────────────────────────────────────────
     const [activeFilters, setActiveFilters] = useState([]);
 
-    // Filtra eventos según chips activos (atenúa, no oculta — se maneja con opacity en eventStyleGetter)
+    // Filtra eventos según chips activos (atenúa, no oculta — se maneja con opacity en eventStyleGetter).
+    // La normalización/unificación de estados vive en lib/estadosReserva.js,
+    // compartida con la vista panorámica diaria.
     const filteredEvents = useMemo(() => {
         if (activeFilters.length === 0) return events;
         return events.map((ev) => {
             if (ev.tipo !== "reserva") return ev;
-            // Normaliza el estado: min\u00fasculas, sin acentos, sin espacios
-            const normalizar = (s) => String(s ?? "")
-                .toLowerCase()
-                .normalize("NFD")
-                .replace(/[\u0300-\u036f]/g, "")
-                .replace(/\s+/g, "");
-            // Unifica variantes (noasistio \u2192 noasiste, etc.)
-            const unificar = (s) => {
-                if (s === "noasistio" || s === "noasistste") return "noasiste";
-                if (s === "reservado") return "reservada";
-                if (s === "confirmado") return "confirmada";
-                if (s === "anulado") return "anulada";
-                return s;
-            };
-            const estadoNorm = unificar(normalizar(ev.resource?.estadoReserva ?? "reservada"));
-            const visible = activeFilters.some((f) => unificar(normalizar(f)) === estadoNorm);
+            const visible = reservaVisibleConFiltros(ev.resource?.estadoReserva ?? "reservada", activeFilters);
             return { ...ev, _filtered: !visible };
         });
     }, [events, activeFilters]);
@@ -2306,35 +2367,6 @@ function CalendarioContent() {
 
     // ── Nuevo EventComponent premium ────────────────────────────────────────
     const PremiumEventComponent = (props) => <AppointmentCard {...props} currentView={currentView} />;
-
-    const PagoEnCursoEvent = ({ event }) => (
-        <div
-            title="Pago en curso · Reserva protegida y disponible solo para lectura"
-            className="flex h-full w-full items-center gap-1.5 px-1.5 py-1"
-            style={{
-                borderLeft: "3px solid rgba(107,114,128,0.8)",
-                background: "repeating-linear-gradient(45deg,rgba(156,163,175,0.08) 0px,rgba(156,163,175,0.08) 4px,transparent 4px,transparent 10px)",
-            }}
-        >
-            <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-3 w-3 flex-shrink-0 text-slate-500"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-            >
-                <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-                />
-            </svg>
-            <span className="truncate text-[11px] font-semibold text-slate-600">
-                Pago en curso
-            </span>
-        </div>
-    );
 
     const EventoCalendario = (props) => (
         props.event?.tipo === "pago-curso"
@@ -2392,6 +2424,9 @@ function CalendarioContent() {
                                         return `Semana del ${fmt(start, "d")} al ${fmt(end, "d 'de' MMMM 'de' yyyy", { locale: es })}`;
                                     }
                                     if (currentView === "day") {
+                                        return fmt(currentDate, "EEEE d 'de' MMMM 'de' yyyy", { locale: es });
+                                    }
+                                    if (currentView === "panoramica") {
                                         return fmt(currentDate, "EEEE d 'de' MMMM 'de' yyyy", { locale: es });
                                     }
                                     if (currentView === "month") {
@@ -2520,6 +2555,7 @@ function CalendarioContent() {
                                 const d = new Date(currentDate);
                                 if (currentView === "week") d.setDate(d.getDate() - 7);
                                 else if (currentView === "day") d.setDate(d.getDate() - 1);
+                                else if (currentView === "panoramica") d.setDate(d.getDate() - 1);
                                 else if (currentView === "month") d.setMonth(d.getMonth() - 1);
                                 setCurrentDate(d);
                             }}
@@ -2543,6 +2579,7 @@ function CalendarioContent() {
                                 const d = new Date(currentDate);
                                 if (currentView === "week") d.setDate(d.getDate() + 7);
                                 else if (currentView === "day") d.setDate(d.getDate() + 1);
+                                else if (currentView === "panoramica") d.setDate(d.getDate() + 1);
                                 else if (currentView === "month") d.setMonth(d.getMonth() + 1);
                                 setCurrentDate(d);
                             }}
@@ -2553,28 +2590,36 @@ function CalendarioContent() {
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                             </svg>
                         </button>
-                        {/* Fecha mobile */}
-                        {esMobile && (
+                        {/* Fecha mobile y selector de día de la vista panorámica */}
+                        {(esMobile || currentView === "panoramica") && (
                             <input
                                 type="date"
                                 value={formatearFechaLocal(currentDate)}
                                 onChange={(e) => manejarCambioFechaMobile(e.target.value)}
+                                aria-label="Seleccionar día"
                                 className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-700 outline-none focus:border-[#007AFF]/30"
                             />
                         )}
                     </div>
-                    {/* Switch de vistas — iOS segmented control */}
+                    {/* Switch de vistas — iOS segmented control.
+                        "panoramica" es la vista panorámica diaria (calendario de recursos
+                        con una columna por profesional); se renderiza fuera de la grilla
+                        de react-big-calendar, que conserva sus vistas intactas. */}
                     <div className="flex items-center gap-0.5 rounded-xl bg-slate-100 p-1 shadow-inner">
-                        {(esMobile ? [{ key: "day", label: "Día" }] : [
+                        {(esMobile ? [
+                            { key: "day", label: "Día" },
+                            { key: "panoramica", label: "Panorámica" },
+                        ] : [
                             { key: "month", label: "Mes" },
                             { key: "week", label: "Semana" },
                             { key: "day", label: "Día" },
                             { key: "agenda", label: "Agenda" },
+                            { key: "panoramica", label: "Panorámica" },
                         ]).map(({ key, label }) => (
                             <button
                                 key={key}
                                 type="button"
-                                onClick={() => { setCurrentView(esMobile ? "day" : key); setMonthPopover(null); }}
+                                onClick={() => { setCurrentView(key); setMonthPopover(null); }}
                                 className={`px-3.5 py-1.5 text-[13px] transition-all duration-150 rounded-lg ${
                                     vistaActiva === key
                                         ? "bg-white text-[#007AFF] font-bold shadow-sm"
@@ -2653,6 +2698,35 @@ function CalendarioContent() {
                                 });
                             })()}
                         </div>
+                    ) : currentView === "panoramica" ? (
+                        /* ── Vista panorámica diaria: calendario de recursos con una
+                           columna por profesional. No es una vista de react-big-calendar;
+                           reutiliza el drawer, las cards y los endpoints existentes. ── */
+                        <VistaPanoramicaDiaria
+                            fecha={currentDate}
+                            listaProfesionales={listaProfesionales}
+                            idProfesionalRestringido={idProfesionalAgendaActiva}
+                            activeFilters={activeFilters}
+                            refrescarTick={panoramicaTick}
+                            onSeleccionarBloqueo={abrirModalBloqueo}
+                            onActualizarReserva={actualizarInformacionReserva}
+                            onEliminarReserva={eliminadoReserva}
+                            onVerFichaClinica={verFichaClinicaPaciente}
+                            cargandoFichaClinica={abriendoFichaClinica}
+                            listaPrestaciones={listaPrestaciones}
+                            listaTarifasProfesional={listaTarifasProfesional}
+                            idProfesionalTarifas={id_profesional}
+                            horaMinima={HORA_MINIMA_AGENDA}
+                            horaMaxima={HORA_MAXIMA_AGENDA}
+                            onDescartarSeleccionTemporal={limpiarSeleccionTemporal}
+                            // Clic o arrastre sobre un hueco de una columna: abre el
+                            // drawer de creación para el profesional de ESA columna.
+                            onAgendar={(idProfesional, nombreProfesional, start, end) => (
+                                abrirPopupSeleccion({ start, end }, { id: idProfesional, nombre: nombreProfesional })
+                            )}
+                            // Soltar una cita arrastrada en otra columna/horario.
+                            onMoverReserva={moverReservaDesdePanoramica}
+                        />
                     ) : (
                     <div
                         className="relative p-3 md:p-4"
@@ -2958,7 +3032,7 @@ function CalendarioContent() {
                                 <div className="space-y-1.5">
                                     <label className="text-[12px] font-medium text-slate-400 ml-1">Profesional</label>
                                     <div className="rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-[13px] font-semibold text-slate-700">
-                                        {obtenerNombreProfesionalSeleccionado()}
+                                        {nombreProfesionalModal || obtenerNombreProfesionalSeleccionado()}
                                     </div>
                                 </div>
                                 <div className="space-y-1.5">
@@ -3027,7 +3101,7 @@ function CalendarioContent() {
                         onVerFichaClinica={verFichaClinicaPaciente}
                         cargandoFichaClinica={abriendoFichaClinica}
                         onBloquear={(motivo) => insertarBloqueoHorario(
-                            id_profesional,
+                            idProfesionalPopup || id_profesional,
                             formatearFechaLocal(selectionDraft.start),
                             selectionDraft.start.toTimeString().slice(0, 8),
                             formatearFechaLocal(selectionDraft.end),
@@ -3036,8 +3110,11 @@ function CalendarioContent() {
                         )}
                         listaProfesionales={listaProfesionales}
                         listaPrestaciones={listaPrestaciones}
+                        // NICODEX: el memo "listaTarifasProfesional" ya resuelve las
+                        // tarifas por la categoria de la agenda destino (columna
+                        // clickeada en la panoramica o agenda activa).
                         listaTarifasProfesional={listaTarifasProfesional}
-                        id_profesional={id_profesional}
+                        id_profesional={idProfesionalPopup || id_profesional}
                         selectionDraft={selectionDraft}
                         popupForm={popupForm}
                         onPopupFormChange={(field, value) => setPopupForm((prev) => ({ ...prev, [field]: value }))}

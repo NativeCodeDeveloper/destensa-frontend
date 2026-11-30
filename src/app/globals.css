@@ -979,3 +979,50 @@ body.driver-active [data-tour-modal] {
     transition: none;
   }
 }
+
+/* --- Tarjeta glass shine (seleccionTratamiento) --- */
+@keyframes ani {
+  0% {
+    transform: translateX(0%) scale(1);
+  }
+  50% {
+    transform: translateX(-100%) scale(0.8);
+  }
+  100% {
+    transform: translateX(0%) scale(1);
+  }
+}
+
+@keyframes shine {
+  0% {
+    top: 100%;
+    left: -100%;
+  }
+  50%,
+  100% {
+    top: 0%;
+    left: 70%;
+  }
+}
+
+.animar-brillo {
+  animation: shine 3.5s ease-in-out infinite;
+}
+
+.animar-orbe {
+  animation: ani 9s ease-in-out infinite;
+}
+
+.animar-orbe-lento {
+  animation: ani 14s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animar-brillo {
+    display: none;
+  }
+  .animar-orbe,
+  .animar-orbe-lento {
+    animation: none;
+  }
+}

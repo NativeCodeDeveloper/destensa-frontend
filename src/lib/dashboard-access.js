@@ -125,7 +125,7 @@ const R = {
   stock: [/^\/dashboard\/gestionStock$/, /^\/dashboard\/pedidosCompras$/, /^\/dashboard\/pedidosDetalle$/, /^\/dashboard\/cupones$/],
   finanzas: [/^\/dashboard\/finanzas$/],
   profesionales: [/^\/dashboard\/profesionales$/],
-  configuracion: [/^\/dashboard\/profesionales$/, /^\/dashboard\/serviciosAgendamiento$/, /^\/dashboard\/tarifaServicio$/],
+  configuracion: [/^\/dashboard\/profesionales$/, /^\/dashboard\/serviciosAgendamiento$/, /^\/dashboard\/tarifaServicio$/, /^\/dashboard\/categoriaAtenciones$/],
   catalogoExamenes: [/^\/dashboard\/examenesClinicos$/],
   plantillas: [
     /^\/dashboard\/fichasClinicasPlantillas$/,
@@ -280,6 +280,7 @@ const DASHBOARD_NAV_SECTIONS = [
       { label: "Servicios Agendables", href: "/dashboard/serviciosAgendamiento", icon: "settings" },
       { label: "Tarifas de Consulta", href: "/dashboard/tarifaServicio", icon: "settings" },
       { label: "Exámenes Clínicos", href: "/dashboard/examenesClinicos", icon: "folder" },
+      { label: "Categorias de Atención", href: "/dashboard/categoriaAtenciones", icon: "settings" },
     ],
   },
   {

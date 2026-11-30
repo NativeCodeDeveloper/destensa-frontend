@@ -1,4 +1,6 @@
 'use client'
+// ABM de tarifas por categoria de atencion (modelo nuevo: la tarifa no pertenece
+// a un profesional; se vincula a una categoria que a su vez une con las agendas).
 import { fetchConCarga as fetch } from "@/lib/fetchConCarga";
 import React, { useEffect, useState } from 'react';
 import { InputNumberDinamic } from "@/Componentes/InputNumberDinamic";
@@ -19,24 +21,21 @@ import {
 
 export default function TarifaServicio() {
     const { actualizarCantidadTarifas, continuarTourTrasGuardarTarifa } = useTour();
-    const [listaProfesionales, setListaProfesionales] = useState([]);
     const [listaServiciosProfesionales, setListaServiciosProfesionales] = useState([]);
     const [listaTarifasProfesionales, setListaTarifasProfesionales] = useState([]);
-    const [nombreProfesional, setNombreProfesional] = useState('');
     const [nombreServicio, setNombreServicio] = useState('');
 
 
     const [id_tarifaProfesional, setId_tarifaProfesional] = useState("");
     const [servicio_id, setservicio_id] = useState("");
-    const [profesional_id, setprofesional_id] = useState("");
     const [precioConsulta, setPrecioConsulta] = useState('');
     const [duracionServicio, setDuracionServicio] = useState('');
 
     const API = process.env.NEXT_PUBLIC_API_URL;
 
 
-
-
+    // NICODEX: trae todas las tarifas activas (con nombre de su categoria de atencion y
+    // servicio) y llena la tabla "Tarifas registradas". Tambien informa al tour la cantidad.
     async function seleccionarTodasTarifasProfesionales() {
         actualizarCantidadTarifas(null);
         try {
@@ -61,19 +60,20 @@ export default function TarifaServicio() {
             }
         }catch (error) {
 
-            return toast.error('Error al cargar los tarifas y Servicios Profesionales, por favor intente nuevamente.');
+            return toast.error('Error al cargar los tarifas por favor intente nuevamente.');
         }
     }
-
     useEffect(() => {
         seleccionarTodasTarifasProfesionales();
         return () => actualizarCantidadTarifas(null);
     }, []);
 
 
+    // NICODEX: pide la tarifa por id y rellena el formulario para editarla
+    // (categoria de atencion, servicio, precio y duracion). La dispara el boton "Seleccionar".
     async function seleccionarTarifaProfesional(id_tarifaProfesional) {
         try {
-            if(!id_tarifaProfesional){
+            if(id_tarifaProfesional === null || id_tarifaProfesional === undefined || id_tarifaProfesional === ''){
                 return toast.error('Por favor seleccione una tarifa para continuar con la edición.');
             }
 
@@ -94,7 +94,7 @@ export default function TarifaServicio() {
 
                 if(Array.isArray(respustaBackend) && respustaBackend.length > 0){
                     setservicio_id(respustaBackend[0].servicio_id);
-                    setprofesional_id(respustaBackend[0].profesional_id);
+                    setIdCategoriaAtencion(String(respustaBackend[0].idCategoriaAtencion ?? ""));
                     setPrecioConsulta(respustaBackend[0].precio);
                     setDuracionServicio(respustaBackend[0].duracion_min);
                     setId_tarifaProfesional(respustaBackend[0].id_tarifaProfesional);
@@ -114,17 +114,23 @@ export default function TarifaServicio() {
 
 
 
-
-    async function insertarTarifaProfesional(profesional_id,servicio_id,precio,duracion_min) {
+    // NICODEX: valida el formulario y guarda una tarifa nueva. Al guardar limpia el
+    // formulario, refresca la tabla y retoma el tutorial guiado si estaba pausado.
+    async function insertarTarifaProfesional(id,servicio_id,precio,duracion_min) {
         try {
-            if(!profesional_id || !servicio_id || !precio || !duracion_min){
-                return toast.error('Complete todos los campos: profesional, servicio, precio y duración.');
+            if(id === null || id === '' || id === undefined){
+                return toast.error('Debe seleccionar una categoria de atención.');
             }
+            if(!servicio_id || !precio || !duracion_min){
+                return toast.error('Complete todos los campos: Categoria, Servicio, Precio y Duración.');
+            }
+
+            const idCategoriaAtencion = Number(id);
             const res = await fetch(`${API}/tarifasProfesional/insertarTarifaProfesional`, {
                 method: 'POST',
                 headers: {Accept: 'application/json',
                     'Content-Type': 'application/json'},
-                body: JSON.stringify({profesional_id,servicio_id,precio,duracion_min}),
+                body: JSON.stringify({idCategoriaAtencion,servicio_id,precio,duracion_min}),
                 mode: 'cors'
             })
 
@@ -135,10 +141,9 @@ export default function TarifaServicio() {
 
                 if(respustaBackend.message === true){
                     setNombreServicio('');
-                    setNombreProfesional('');
                     setPrecioConsulta('');
                     setDuracionServicio('');
-                    setprofesional_id('');
+                    setIdCategoriaAtencion('');
                     setservicio_id('');
                     setId_tarifaProfesional('');
                     await seleccionarTodasTarifasProfesionales();
@@ -157,6 +162,7 @@ export default function TarifaServicio() {
 
 
 
+    // NICODEX: trae el catalogo de servicios disponibles para el selector "Seleccionar Servicio".
     async function seleccionarTodosServiciosProfesionales() {
         try {
             const res = await fetch(`${API}/serviciosProfesionales/seleccionarTodosServiciosProfesionales`, {
@@ -187,52 +193,69 @@ export default function TarifaServicio() {
         seleccionarTodosServiciosProfesionales();
     }, []);
 
-    async function seleccionarTodosProfesionales() {
+
+
+    const[idCategoriaAtencion, setIdCategoriaAtencion] = useState("");
+    const [categorias, setCategorias] = useState([]);
+    // NICODEX: trae las categorias de atencion activas para el selector de categoria.
+    async function obtenerCategoriasAtencion() {
         try {
-            const res = await fetch(`${API}/profesionales/seleccionarTodosProfesionales`, {
+            const res = await fetch(`${API}/categoriasAtencion/seleccionarTodos`, {
                 method: 'GET',
                 headers: {Accept: 'application/json'},
                 mode: 'cors'
             })
 
             if (!res.ok) {
-                return toast.error('Error al cargar los profesionales, por favor intente nuevamente.');
+                return toast.error('Error al cargar las categorias de las atenciones');
 
             }else{
-                const respustaBackend = await res.json();
+                const respuesta = await res.json();
 
-                if(respustaBackend){
-                    setListaProfesionales(respustaBackend);
+                if(respuesta.success){
+                    setCategorias(respuesta.data);
 
                 }else{
-                    return toast.error('Error al cargar los profesionales, por favor intente nuevamente.');
+                    return toast.error('Error al cargar las categorias de atencion, por favor intente nuevamente.');
                 }
             }
         }catch (error) {
-            return toast.error('Error al cargar los profesionales, por favor intente nuevamente.');
+            return toast.error('Desconexion con el servidor');
         }
     }
 
-
     useEffect(() => {
-        seleccionarTodosProfesionales();
+        obtenerCategoriasAtencion();
     }, []);
 
 
-
-
-
-
-    async function actualizarTarifaProfesional(profesional_id,servicio_id,precio,duracion_min,id_tarifaProfesional) {
+    // NICODEX: valida el formulario y actualiza la tarifa seleccionada. Al terminar
+    // limpia el formulario y refresca la tabla.
+    async function actualizarTarifaProfesional(idCategoriaAtencion,servicio_id,precio,duracion_min,id_tarifaProfesional) {
         try {
-            if(!profesional_id || !servicio_id || !precio || !duracion_min || !id_tarifaProfesional){
-                return toast.error('Complete todos los campos: profesional, servicio, precio y duración.');
+
+            if(idCategoriaAtencion === null || idCategoriaAtencion === undefined || idCategoriaAtencion === ''){
+                return toast.error('Seleccione una categoría de atención.');
             }
+
+            if(servicio_id === null || servicio_id === undefined || servicio_id === ''){
+                return toast.error('Seleccione un servicio.');
+            }
+            if(precio === null || precio === undefined || precio === 0){
+                return toast.error('Ingrese un precio.');
+            }
+            if(duracion_min === null || duracion_min === undefined || duracion_min === 0){
+                return toast.error('Ingrese una duración.');
+            }
+            if( id_tarifaProfesional=== null || id_tarifaProfesional === undefined || id_tarifaProfesional === 0){
+                return toast.error('Seleccione una tarifa.');
+            }
+
             const res = await fetch(`${API}/tarifasProfesional/actualizarTarifaProfesional`, {
                 method: 'POST',
                 headers: {Accept: 'application/json',
                     'Content-Type': 'application/json'},
-                body: JSON.stringify({profesional_id,servicio_id,precio,duracion_min,id_tarifaProfesional}),
+                body: JSON.stringify({idCategoriaAtencion,servicio_id,precio,duracion_min,id_tarifaProfesional}),
                 mode: 'cors'
             })
 
@@ -244,10 +267,9 @@ export default function TarifaServicio() {
 
                 if(respustaBackend.message === true){
                     setNombreServicio('');
-                    setNombreProfesional('');
+                    setIdCategoriaAtencion('');
                     setPrecioConsulta('');
                     setDuracionServicio('');
-                    setprofesional_id('');
                     setservicio_id('');
                     setId_tarifaProfesional('');
                     await seleccionarTodasTarifasProfesionales();
@@ -262,10 +284,8 @@ export default function TarifaServicio() {
         }
     }
 
-
-
-
-
+    // NICODEX: elimina logicamente la tarifa seleccionada (queda con estado 0 en la base,
+    // no se borra la fila). Al terminar limpia el formulario y refresca la tabla.
     async function eliminarTarifaProfesional(id_tarifaProfesional) {
         try {
             if(!id_tarifaProfesional){
@@ -288,10 +308,9 @@ export default function TarifaServicio() {
 
                 if(respustaBackend.message === true){
                     setNombreServicio('');
-                    setNombreProfesional('');
                     setPrecioConsulta('');
                     setDuracionServicio('');
-                    setprofesional_id('');
+                    setIdCategoriaAtencion('');
                     setservicio_id('');
                     setId_tarifaProfesional('');
                     await seleccionarTodasTarifasProfesionales();
@@ -305,6 +324,8 @@ export default function TarifaServicio() {
             return toast.error('Error de conexión al eliminar la tarifa. Intente nuevamente.');
         }
     }
+
+
     return (
         <div className="min-h-screen bg-[#FAFAFB]">
             <ToasterClient />
@@ -318,7 +339,7 @@ export default function TarifaServicio() {
                                 Cobro por Consulta o Servicio
                             </h1>
                             <p className="text-sm text-slate-500">
-                                Consultas y valores por cada consulta y profesional
+                                Consultas y valores por cada atención
                             </p>
                         </div>
                         <TutorialGuiadoTarifa
@@ -333,24 +354,19 @@ export default function TarifaServicio() {
                 <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                     <div className="rounded-[32px] border border-slate-200 bg-white p-6 shadow-sm" data-tour="tarifa-select-profesional">
                         <div className="space-y-1 mb-5">
-                            <h2 className="text-base font-semibold text-slate-900">Seleccionar Profesional</h2>
-                            <p className="text-sm text-slate-500">Seleccione el profesional que imparte el servicio.</p>
+                            <h2 className="text-base font-semibold text-slate-900">Seleccione el tipo de Categoria de Atencion</h2>
+                            <p className="text-sm text-slate-500">Seleccione la categoria del servicio al cual corresponden las agendas.</p>
                         </div>
                         <div className="flex flex-col gap-3">
                             <SelectDinamic
-                                value={profesional_id}
-                                onChange={(e) => {
-                                    const id = e.target.value;
-                                    setprofesional_id(id);
-                                    const prof = listaProfesionales.find(p => String(p.id_profesional) === String(id));
-                                    setNombreProfesional(prof?.nombreProfesional || '');
-                                }}
+                                value={idCategoriaAtencion}
+                                onChange={(e) => setIdCategoriaAtencion(e.target.value)}
                                 className="rounded-xl border-slate-200 focus:border-[#007AFF] focus:ring-[#007AFF]/[0.06]"
-                                options={listaProfesionales.map(profesional => ({
-                                    value: profesional.id_profesional,
-                                    label: profesional.nombreProfesional
+                                options={categorias.map(categoria => ({
+                                    value: categoria.idCategoriaAtencion,
+                                    label: categoria.descripcionCategoria
                                 }))}
-                                placeholder="Selecciona un profesional"
+                                placeholder="Selecciona una categoría"
                             />
                         </div>
                     </div>
@@ -396,9 +412,9 @@ export default function TarifaServicio() {
 
                         <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 sm:grid-cols-2">
                             <div className="flex items-center gap-2">
-                                <span className="text-sm font-medium text-slate-700">Profesional:</span>
+                                <span className="text-sm font-medium text-slate-700">Categoría:</span>
                                 <span className="text-sm text-slate-900">
-                                    {nombreProfesional || "No se ha seleccionado ningún profesional"}
+                                    {categorias.find(categoria => String(categoria.idCategoriaAtencion) === String(idCategoriaAtencion))?.descripcionCategoria || "No se ha seleccionado ninguna categoría"}
                                 </span>
                             </div>
                             <div className="flex items-center gap-2">
@@ -435,14 +451,14 @@ export default function TarifaServicio() {
 
                         <div className="flex flex-col gap-3 border-t border-slate-100 pt-6 sm:flex-row" data-tour="tarifa-guardar">
                             <ButtonDinamic
-                                onClick={() => insertarTarifaProfesional(profesional_id, servicio_id, precioConsulta, duracionServicio)}
+                                onClick={() => insertarTarifaProfesional(idCategoriaAtencion, servicio_id, precioConsulta, duracionServicio)}
                                 className="rounded-xl bg-[#007AFF] text-white shadow-sm hover:bg-[#007AFF] transition-colors"
                             >
                                 Guardar Tarifa
                             </ButtonDinamic>
 
                             <ButtonDinamic
-                                onClick={() =>  actualizarTarifaProfesional(profesional_id,servicio_id,precioConsulta,duracionServicio,id_tarifaProfesional)}
+                                onClick={() =>  actualizarTarifaProfesional(idCategoriaAtencion,servicio_id,precioConsulta,duracionServicio,id_tarifaProfesional)}
                                 className="rounded-xl bg-[#007AFF] text-white shadow-sm hover:bg-[#007AFF] transition-colors"
                             >
                                 Actualizar Tarifa
@@ -463,13 +479,13 @@ export default function TarifaServicio() {
                 <div data-tour="tarifa-listado" className="mt-8 rounded-[32px] border border-slate-200 bg-white shadow-sm overflow-hidden">
                     <div className="space-y-1 mb-0 p-6 pb-5 border-b border-slate-100">
                         <h2 className="text-base font-semibold text-slate-900">Tarifas registradas</h2>
-                        <p className="text-sm text-slate-500">Lista de valores por consulta y profesional.</p>
+                        <p className="text-sm text-slate-500">Lista de valores por categoría de atención.</p>
                     </div>
                     <div className="overflow-x-auto">
                     <Table className="min-w-[600px]">
                         <TableHeader>
                             <TableRow className="bg-slate-50 hover:bg-slate-50">
-                                <TableHead className="text-[12px] font-bold text-slate-400">Profesional</TableHead>
+                                <TableHead className="text-[12px] font-bold text-slate-400">Categoria de Atencion</TableHead>
                                 <TableHead className="text-[12px] font-bold text-slate-400">Servicio</TableHead>
                                 <TableHead className="text-[12px] font-bold text-slate-400">Duración</TableHead>
                                 <TableHead className="text-[12px] font-bold text-slate-400 text-right">Valor</TableHead>
@@ -486,7 +502,7 @@ export default function TarifaServicio() {
                             ) : (
                                 listaTarifasProfesionales.map((tarifa, index) => (
                                     <TableRow key={tarifa.id_tarifaProfesional || index} className="hover:bg-slate-50/50 transition-colors">
-                                        <TableCell className="font-medium text-slate-900">{tarifa.nombreProfesional}</TableCell>
+                                        <TableCell className="font-medium text-slate-900">{tarifa.descripcionCategoria}</TableCell>
                                         <TableCell className="text-slate-600">{tarifa.nombreServicio}</TableCell>
                                         <TableCell className="text-slate-600">{tarifa.duracion_min} min</TableCell>
                                         <TableCell className="text-right font-semibold text-slate-900">${tarifa.precio}</TableCell>

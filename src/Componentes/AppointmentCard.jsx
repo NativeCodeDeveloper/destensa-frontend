@@ -2,6 +2,7 @@
 
 import { getStateTokens } from "@/lib/designTokens";
 import { StatusBadge } from "@/Componentes/StatusBadge";
+import { valorEditableReserva } from "@/lib/camposReserva";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 
@@ -85,6 +86,9 @@ export function AppointmentCard({ event, currentView }) {
   const modalidad = (reserva?.modalidad ?? "").toLowerCase().trim();
   // Nombre del profesional — resuelto en el mapeo de eventos del calendario
   const profesional = (reserva?._nombreProfesional ?? reserva?.nombreProfesional ?? "").trim();
+  // Comentario de la reserva: el backend guarda "No indicado" cuando quedó
+  // vacío — ese relleno no se muestra en la tarjeta.
+  const comentario = valorEditableReserva(reserva?.comentario).trim();
   const horaInicio = formatHora(event.start);
   const horaFin = formatHora(event.end);
 
@@ -122,6 +126,18 @@ export function AppointmentCard({ event, currentView }) {
         {profesional && (
           <span className="truncate text-[11px] font-semibold text-slate-400 leading-tight">
             {profesional}
+          </span>
+        )}
+        {comentario && (
+          <span
+            className="inline-flex items-center gap-1.5 truncate text-[11px] font-medium leading-tight text-slate-500"
+            title={comentario}
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+            <span className="truncate">{comentario}</span>
           </span>
         )}
         <div className="flex flex-wrap gap-1 pt-0.5">
@@ -212,6 +228,19 @@ export function AppointmentCard({ event, currentView }) {
               {prestacion}
             </span>
           )}
+          {comentario && (
+            <span
+              className="inline-flex items-center gap-1.5 truncate text-[11px] font-medium leading-tight"
+              style={{ color: token.text, opacity: 0.6 }}
+              title={comentario}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+              </svg>
+              <span className="truncate">{comentario}</span>
+            </span>
+          )}
           {profesional && (
             <span className="inline-flex items-center gap-1 text-[11px] font-medium leading-none mt-1 truncate" style={{ color: token.text, opacity: 0.55 }}>
               <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -298,7 +327,22 @@ export function AppointmentCard({ event, currentView }) {
         </span>
       )}
 
-      {/* 5. DOCTOR — con ícono persona clásico */}
+      {/* 5. COMENTARIO — nota breve del agendamiento; en citas cortas no cabe */}
+      {comentario && !isShort && (
+        <span
+          className="inline-flex items-center gap-1 truncate text-[10px] font-medium leading-tight mt-0.5"
+          style={{ color: token.text, opacity: 0.6 }}
+          title={comentario}
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-2.5 w-2.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+          </svg>
+          <span className="truncate">{comentario}</span>
+        </span>
+      )}
+
+      {/* 6. DOCTOR — con ícono persona clásico */}
       {profesional && !isShort && (
         <span
           className="inline-flex items-center gap-1 text-[10px] font-medium leading-none mt-1.5 shrink-0 truncate"

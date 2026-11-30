@@ -1,12 +1,10 @@
 'use client'
 
 import { fetchConCarga as fetch } from "@/lib/fetchConCarga";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import ToasterClient from "@/Componentes/ToasterClient";
 import toast from 'react-hot-toast';
 import ProfesionalModal from "@/Componentes/ProfesionalModal";
-import { sugerenciasCategoria } from "@/lib/categoriasAtencion";
-import TutorialGuiadoProfesionales from "@/Componentes/TutorialGuiadoProfesionales";
 import { formatRut } from "@/lib/designTokens";
 import { useTour } from "@/ContextosGlobales/TourContext";
 import InsigniaEstado from "@/Componentes/firma/InsigniaEstado";
@@ -55,7 +53,7 @@ function EstadoDocumentosFirmados({ profesional, esPropio, onCompletar }) {
                     </span>
                     <button
                         type="button"
-                        onClick={() => onCompletar(!firmaActiva ? "firma" : "registro")}
+                        onClick={() => onCompletar()}
                         className="h-8 shrink-0 rounded-full bg-[#007AFF] px-4 text-[12px] font-semibold text-white transition-colors hover:bg-[#0062CC]"
                     >
                         Completar
@@ -78,7 +76,6 @@ export default function Profesionales() {
     // Confirmacion en la propia tarjeta: evita un dialogo nativo bloqueante.
     const [confirmandoId, setConfirmandoId] = useState(null);
     const [eliminandoId, setEliminandoId] = useState(null);
-    const [seccionInicial, setSeccionInicial] = useState(null);
 
     // Un profesional (usuario con agenda asignada) ve y edita solo su propia
     // tarjeta; la administración de la clínica ve a todo el equipo.
@@ -155,22 +152,6 @@ export default function Profesionales() {
         return () => actualizarCantidadProfesionales(null);
     }, []);
 
-    // /dashboard/profesionales?completar=firma|registro (aviso de la campana): abre
-    // la tarjeta del propio profesional con la sección pendiente desplegada. Se lee
-    // de window y no con useSearchParams para no exigir un Suspense en esta página.
-    const completarAtendido = useRef(false);
-    useEffect(() => {
-        if (completarAtendido.current || cargando || !sesion.cargado || !sesion.idProfesional) return;
-        const seccion = new URLSearchParams(window.location.search).get("completar");
-        if (seccion !== "firma" && seccion !== "registro") return;
-        const propio = listaProfesionales.find((p) => sesion.esDueno(p.id_profesional));
-        if (!propio) return;
-        completarAtendido.current = true;
-        window.history.replaceState(null, "", window.location.pathname);
-        abrirEdicion(propio, seccion);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [cargando, sesion, listaProfesionales]);
-
     const profesionalesFiltrados = useMemo(() => {
         const termino = busqueda.trim().toLowerCase();
 
@@ -229,8 +210,7 @@ export default function Profesionales() {
         }
     }
 
-    async function abrirEdicion(profesional, seccion = null) {
-        setSeccionInicial(seccion);
+    async function abrirEdicion(profesional) {
         // Se abre de inmediato con lo que ya tenemos para que no haya espera, y se
         // refresca con lo que responda el backend.
         setEnEdicion(profesional);
@@ -250,7 +230,7 @@ export default function Profesionales() {
                 <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:flex-nowrap lg:items-end lg:justify-between">
                     <div className="min-w-0">
                         <h1 className="text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">
-                            Profesionales
+                            Agendas
                         </h1>
                         <p className="mt-1 text-[13px] text-slate-500">
                             {cargando
@@ -261,11 +241,6 @@ export default function Profesionales() {
                         </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-3">
-                        <TutorialGuiadoProfesionales
-                            ariaLabel="Iniciar el tutorial guiado de profesionales"
-                            className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-5 text-[13px] font-bold text-slate-600 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
-                            claseIcono="flex size-4 shrink-0 items-center justify-center text-[#007AFF]"
-                        />
                         {!soloPropia && (
                         <button
                             onClick={abrirNuevo}
@@ -275,7 +250,7 @@ export default function Profesionales() {
                             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                             </svg>
-                            Nuevo Profesional
+                            Registrar Agenda
                         </button>
                         )}
                     </div>
@@ -356,12 +331,9 @@ export default function Profesionales() {
                                             <h2 className="truncate text-[16px] font-semibold tracking-tight text-[#1D1D1F]">
                                                 {profesional.nombreProfesional}
                                             </h2>
-                                            <p className="mt-0.5 line-clamp-2 text-[13px] font-medium leading-snug text-[#007AFF]">
-                                                {profesional.descripcionProfesional || "Sin especialidad registrada"}
-                                            </p>
                                             {profesional.categoriaProfesional ? (
                                                 <p className="mt-1 truncate text-[12px] text-[#6E6E73]">
-                                                    {profesional.categoriaProfesional}
+                                                    Categorias: {profesional.categoriaProfesional}
                                                 </p>
                                             ) : null}
                                         </div>
@@ -400,7 +372,7 @@ export default function Profesionales() {
                                     <EstadoDocumentosFirmados
                                         profesional={profesional}
                                         esPropio={sesion.esDueno(profesional.id_profesional)}
-                                        onCompletar={(seccion) => abrirEdicion(profesional, seccion)}
+                                        onCompletar={() => abrirEdicion(profesional)}
                                     />
 
                                     <div className="mt-auto px-5 pb-5 pt-4">
@@ -463,10 +435,8 @@ export default function Profesionales() {
             <ProfesionalModal
                 abierto={modalAbierto}
                 profesional={enEdicion}
-                seccionInicial={seccionInicial}
-                onCerrar={() => { setModalAbierto(false); setEnEdicion(null); setSeccionInicial(null); }}
+                onCerrar={() => { setModalAbierto(false); setEnEdicion(null); }}
                 onGuardado={seleccionarTodosProfesionales}
-                sugerenciasCategoria={sugerenciasCategoria(listaProfesionales)}
             />
         </div>
     );

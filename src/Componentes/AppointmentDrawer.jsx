@@ -41,7 +41,7 @@ import { RecordatorioPaciente } from "@/Componentes/RecordatorioPaciente";
 import { getStateTokens } from "@/lib/designTokens";
 import { TIPOS_DOCUMENTO, esDocumentoExtranjero, etiquetaDocumento, limpiarPasaporte } from "@/lib/rut";
 import { PREVISIONES } from "@/lib/previsiones";
-import { MAX_CARACTERES_COMENTARIO_RESERVA } from "@/lib/camposReserva";
+import { MAX_CARACTERES_COMENTARIO_RESERVA, MAX_CARACTERES_MOTIVO_RESERVA } from "@/lib/camposReserva";
 import { useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import { canAccessFichasClinicas, getDashboardRoleFromUser } from "@/lib/dashboard-access";
@@ -784,7 +784,7 @@ function FormSection({
           </div>
           {selectionDraft.profesional && (
             <p className="text-[12px] text-slate-500">
-              Profesional: <span className="font-semibold text-slate-700">{selectionDraft.profesional}</span>
+              Lugar de atenci&oacute;n: <span className="font-semibold text-slate-700">{selectionDraft.profesional}</span>
             </p>
           )}
         </div>
@@ -895,46 +895,80 @@ function FormSection({
         </div>
       )}
 
-      {/* Selector de tarifa / servicio del profesional */}
-      {mode !== "bloqueo" && listaTarifasProfesional.length > 0 && (
+      {/* Servicio / motivo de la atención. Con tarifas del profesional es un
+          selector que rellena el monto; sin tarifas (profesional sin tarifario, o
+          creación desde la panorámica en otro profesional) pasa a texto libre,
+          para que el motivo que exige el guardado siempre se pueda llenar. */}
+      {mode !== "bloqueo" && (
         <div data-tour="reserva-servicio" className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-4 space-y-3">
           <p className="text-[12px] font-semibold text-slate-400 mb-2.5">
             Servicio
           </p>
-          <div>
-            <label className={labelClass}>Tipo de atenci&oacute;n</label>
-            <select
-              value={popupForm.motivo_reserva ?? ""}
-              onChange={(e) => {
-                const selectedValue = e.target.value;
-                if (!selectedValue) {
-                  onPopupFormChange("motivo_reserva", "");
-                  onPopupFormChange("monto_reserva", "");
-                  return;
-                }
-                const tarifa = listaTarifasProfesional.find(
-                  (t) => t.nombreServicio === selectedValue
-                );
-                if (tarifa) {
-                  onPopupFormChange("motivo_reserva", tarifa.nombreServicio);
-                  onPopupFormChange("monto_reserva", tarifa.precio);
-                }
-              }}
-              className={selectClass}
-              style={estiloSelect}
-            >
-              <option value="">— Seleccione un servicio —</option>
-              {listaTarifasProfesional.map((t) => (
-                <option key={t.id_tarifaProfesional} value={t.nombreServicio}>
-                  {t.nombreServicio} - ${Number(t.precio).toLocaleString("es-CL")}
-                </option>
-              ))}
-            </select>
-          </div>
-          {popupForm.monto_reserva && (
-            <p className="text-[12px] text-slate-500">
-              Monto: <span className="font-semibold text-slate-700">${Number(popupForm.monto_reserva).toLocaleString("es-CL")}</span>
-            </p>
+          {listaTarifasProfesional.length > 0 ? (
+            <>
+              <div>
+                <label className={labelClass}>Tipo de atenci&oacute;n</label>
+                <select
+                  value={popupForm.motivo_reserva ?? ""}
+                  onChange={(e) => {
+                    const selectedValue = e.target.value;
+                    if (!selectedValue) {
+                      onPopupFormChange("motivo_reserva", "");
+                      onPopupFormChange("monto_reserva", "");
+                      return;
+                    }
+                    const tarifa = listaTarifasProfesional.find(
+                      (t) => t.nombreServicio === selectedValue
+                    );
+                    if (tarifa) {
+                      onPopupFormChange("motivo_reserva", tarifa.nombreServicio);
+                      onPopupFormChange("monto_reserva", tarifa.precio);
+                    }
+                  }}
+                  className={selectClass}
+                  style={estiloSelect}
+                >
+                  <option value="">— Seleccione un servicio —</option>
+                  {listaTarifasProfesional.map((t) => (
+                    <option key={t.id_tarifaProfesional} value={t.nombreServicio}>
+                      {t.nombreServicio} - ${Number(t.precio).toLocaleString("es-CL")}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {popupForm.monto_reserva && (
+                <p className="text-[12px] text-slate-500">
+                  Monto: <span className="font-semibold text-slate-700">${Number(popupForm.monto_reserva).toLocaleString("es-CL")}</span>
+                </p>
+              )}
+            </>
+          ) : (
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <label className={labelClass}>Tipo de atenci&oacute;n</label>
+                <input
+                  value={popupForm.motivo_reserva ?? ""}
+                  onChange={(e) => onPopupFormChange("motivo_reserva", e.target.value.slice(0, MAX_CARACTERES_MOTIVO_RESERVA))}
+                  maxLength={MAX_CARACTERES_MOTIVO_RESERVA}
+                  className={inputClass}
+                  style={{ colorScheme: "light" }}
+                  placeholder="Ej: Consulta, control, evaluación..."
+                />
+              </div>
+              {/* Sin tarifas para esta categoria el monto no se autocompleta:
+                  el backend lo exige, así que se pide aquí. */}
+              <div className="space-y-1.5">
+                <label className={labelClass}>Monto de la reserva</label>
+                <input
+                  value={popupForm.monto_reserva ?? ""}
+                  onChange={(e) => onPopupFormChange("monto_reserva", e.target.value.replace(/\D/g, "").slice(0, 9))}
+                  inputMode="numeric"
+                  placeholder="Ej: 30000"
+                  className={inputClass}
+                  style={{ colorScheme: "light" }}
+                />
+              </div>
+            </div>
           )}
         </div>
       )}
@@ -1225,6 +1259,13 @@ export function AppointmentDrawer({
             <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-slate-900 leading-snug mt-0.5">
               {title}
             </h2>
+            {/* Al crear desde la panorámica la reserva va a la agenda del profesional
+                de la columna clickeada — puede no ser la que tiene activa el selector. */}
+            {mode === "create" && selectionDraft?.profesional && (
+              <p className="mt-1 text-[11px] font-medium text-slate-400">
+                Agenda de {selectionDraft.profesional}
+              </p>
+            )}
             {mode === "edit" && canSeeFichasClinicas && (
               <button
                 type="button"
