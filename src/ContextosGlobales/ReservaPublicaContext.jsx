@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 // Contexto global del flujo de reserva PUBLICO (paciente anonimo):
 // paso 1 seleccionTratamiento → paso 2 seleccionFechayHora →
@@ -15,11 +15,10 @@ const RESERVA_VACIA = {
     duracionMin: null,
     idCategoriaAtencion: null,
     nombreCategoria: "",
-    // paso 2: fecha y hora elegidas + agendas de la categoria libres a esa hora
+    // paso 2: fecha y hora elegidas (el box lo asigna el backend al confirmar)
     fecha: null,
     horaInicio: null,
     horaFinalizacion: null,
-    agendasLibres: [],
     agendaAsignada: null,
     // paso 3: datos del paciente
     datosPaciente: null,
@@ -70,9 +69,11 @@ export default function ReservaPublicaProvider({ children }) {
     // NICODEX: paso 1 — registra la atencion (tarifa) elegida. Acepta la fila del
     // endpoint (id_tarifaProfesional / duracion_min / descripcionCategoria) o un
     // item ya en formato camelCase.
-    const seleccionarAtencion = (tarifa = {}) => {
+    // Cambiar de tratamiento descarta la fecha y hora elegidas: la duracion cambia.
+    // Las funciones van memorizadas: las vistas las usan como dependencia de efectos.
+    const seleccionarAtencion = useCallback((tarifa = {}) => {
         setReserva((prev) => ({
-            ...prev,
+            ...RESERVA_VACIA,
             idTarifa: tarifa.id_tarifaProfesional ?? tarifa.idTarifa ?? prev.idTarifa,
             nombreServicio: tarifa.nombreServicio ?? prev.nombreServicio,
             precio: tarifa.precio ?? prev.precio,
@@ -80,50 +81,45 @@ export default function ReservaPublicaProvider({ children }) {
             idCategoriaAtencion: tarifa.idCategoriaAtencion ?? prev.idCategoriaAtencion,
             nombreCategoria: tarifa.descripcionCategoria ?? tarifa.nombreCategoria ?? prev.nombreCategoria,
         }));
-    };
+    }, []);
 
-    // NICODEX: paso 2 — registra la fecha y hora elegidas junto con las agendas
-    // de la categoria que estaban libres a esa hora (candidatas para el insert).
-    const seleccionarFechaHora = ({ fecha, horaInicio, horaFinalizacion, agendasLibres } = {}) => {
-        setReserva((prev) => ({
-            ...prev,
-            fecha: fecha ?? prev.fecha,
-            horaInicio: horaInicio ?? prev.horaInicio,
-            horaFinalizacion: horaFinalizacion ?? prev.horaFinalizacion,
-            agendasLibres: agendasLibres ?? prev.agendasLibres,
-        }));
-    };
+    // NICODEX: paso 2 — registra la fecha y la hora elegidas (null limpia la hora).
+    // Elegir de nuevo es una reserva nueva: se olvida la confirmacion anterior.
+    const seleccionarFechaHora = useCallback(({ fecha, horaInicio = null, horaFinalizacion = null } = {}) => {
+        setReserva((prev) => ({ ...prev, fecha: fecha ?? prev.fecha, horaInicio, horaFinalizacion, agendaAsignada: null }));
+    }, []);
 
     // NICODEX: guarda la agenda que el backend asigno al confirmar la reserva
     // (la primera libre de la categoria): el paso 4 muestra el lugar de atencion real.
-    const asignarAgenda = (agendaAsignada) => {
+    const asignarAgenda = useCallback((agendaAsignada) => {
         setReserva((prev) => ({ ...prev, agendaAsignada }));
-    };
+    }, []);
 
     // NICODEX: paso 3 — registra los datos del paciente del formulario.
-    const guardarDatosPaciente = (datosPaciente = {}) => {
+    const guardarDatosPaciente = useCallback((datosPaciente = {}) => {
         setReserva((prev) => ({ ...prev, datosPaciente }));
-    };
+    }, []);
 
     // NICODEX: deja la reserva vacia (al confirmar, cancelar o volver a empezar).
-    const limpiarReserva = () => {
+    const limpiarReserva = useCallback(() => {
         setReserva(RESERVA_VACIA);
         try {
             sessionStorage.removeItem(RESERVA_STORAGE_KEY);
         } catch (_) { /* noop */ }
-    };
+    }, []);
+
+    const valor = useMemo(() => ({
+        reserva,
+        listo,
+        seleccionarAtencion,
+        seleccionarFechaHora,
+        guardarDatosPaciente,
+        asignarAgenda,
+        limpiarReserva,
+    }), [reserva, listo, seleccionarAtencion, seleccionarFechaHora, guardarDatosPaciente, asignarAgenda, limpiarReserva]);
 
     return (
-        <ReservaPublicaContext.Provider
-            value={{
-                reserva,
-                seleccionarAtencion,
-                seleccionarFechaHora,
-                guardarDatosPaciente,
-                asignarAgenda,
-                limpiarReserva,
-            }}
-        >
+        <ReservaPublicaContext.Provider value={valor}>
             {children}
         </ReservaPublicaContext.Provider>
     );

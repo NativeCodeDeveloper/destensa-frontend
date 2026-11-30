@@ -34,7 +34,7 @@ import TutorialGuiadoCalendario from "@/Componentes/TutorialGuiadoCalendario";
 import { useTour } from "@/ContextosGlobales/TourContext";
 import { marcarReservaDeTour } from "@/lib/tourReserva";
 import { canAccessFichasClinicas, getDashboardRoleFromUser, agendaRestringidaDe } from "@/lib/dashboard-access";
-import { hoyCivil } from "@/lib/fechas";
+import { hoyCivil, husoCortoZona } from "@/lib/fechas";
 
 dayjs.locale("es");
 const localizer = dayjsLocalizer(dayjs);
@@ -2397,7 +2397,7 @@ function CalendarioContent() {
     // entra siempre en una sola línea.
     const CustomTimeGutterHeader = () => (
         <div className="flex items-center justify-center h-full whitespace-nowrap text-[9px] text-slate-400 font-semibold tracking-wide bg-white border-b border-slate-100">
-            GMT-3
+            {husoCortoZona(currentDate)}
         </div>
     );
 
@@ -2470,8 +2470,9 @@ function CalendarioContent() {
                                 let sH = m < 30 ? h : h + 1;
                                 let sM = m < 30 ? 30 : 0;
 
-                                // Si cae fuera del rango 8:00–22:30, usar mañana 09:00
-                                const fueraDiRango = sH < HORA_MINIMA_AGENDA || sH > 22 || (sH === 22 && sM > 30);
+                                // Si no cabe un slot de 30 min dentro de la agenda, usar mañana 09:00
+                                const inicioMin = sH * 60 + sM;
+                                const fueraDiRango = inicioMin < HORA_MINIMA_AGENDA * 60 || inicioMin > HORA_MAXIMA_AGENDA * 60 - 30;
                                 const inicio = new Date(ahora);
                                 if (fueraDiRango) {
                                     inicio.setDate(inicio.getDate() + 1);

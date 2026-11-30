@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import EmisionDocumento from "@/Componentes/documentos/EmisionDocumento";
 import ImpresionManuscrita from "@/Componentes/documentos/ImpresionManuscrita";
+import DescargaEnvioPdf from "@/Componentes/documentos/DescargaEnvioPdf";
+import { enviarConsentimientoPorCorreo } from "@/lib/consentimientos/envioConsentimiento";
 import { useDatosEmpresa } from "@/hooks/useDatosEmpresa";
 import { useProfesionales } from "@/hooks/useProfesionales";
 import { useSesionProfesional } from "@/hooks/useSesionProfesional";
@@ -27,7 +29,8 @@ const campo = "h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text
  * Plantilla base + anexo del procedimiento + observaciones del caso (Ley 20.584,
  * art. 14). Con firma electrónica, el paciente acepta con un código (OTP) enviado
  * al correo o teléfono de su ficha y luego firma el profesional; el servidor estampa
- * ambas en el PDF. También se puede imprimir para que firmen ambos de puño y letra.
+ * ambas en el PDF. Sin firma electrónica (FES_DESACTIVADA), el PDF se descarga, se
+ * envía por correo al paciente o se imprime para que firmen de puño y letra.
  */
 export default function ConsentimientoInformadoPanel({ paciente, incrustado = false }) {
   const empresa = useDatosEmpresa();
@@ -105,6 +108,10 @@ export default function ConsentimientoInformadoPanel({ paciente, incrustado = fa
       fechaEmisionTexto,
     });
   }
+
+  // PDF sin firma electrónica: el mismo de la impresión, para descargar o enviar.
+  const pdfSinFirma = async () => (await generar({ modo: "manuscrita", borrador: false })).blob;
+  const nombreArchivo = `consentimiento-${anexo?.codigo?.replace("anexo_", "") || "procedimiento"}`;
 
   const falta = !anexo
     ? "Elige el procedimiento."
@@ -235,18 +242,31 @@ export default function ConsentimientoInformadoPanel({ paciente, incrustado = fa
               resumen: anexo ? `Consentimiento v${PLANTILLA_BASE.version} · plantilla base + anexo ${anexo.nombre.toLowerCase()}` : "",
               texto_renderizado: texto,
             }}
-            nombreArchivo={`consentimiento-${anexo?.codigo?.replace("anexo_", "") || "procedimiento"}`}
+            nombreArchivo={nombreArchivo}
             deshabilitado={Boolean(falta) || plantillas.length === 0}
             motivoDeshabilitado={falta}
           />
         ) : (
-          <ImpresionManuscrita
-            generarPdf={async () => (await generar({ modo: "manuscrita", borrador: false })).blob}
-            deshabilitado={Boolean(falta)}
-            etiqueta="Imprimir para firmar"
-            titulo="Consentimiento informado"
-            nota={falta || "El paciente (o su representante) y el profesional firman de puño y letra."}
-          />
+          <div className="space-y-4 rounded-2xl border border-slate-200 p-4">
+            <DescargaEnvioPdf
+              generarPdf={pdfSinFirma}
+              enviarPorCorreo={({ pdf, correo }) => enviarConsentimientoPorCorreo({
+                pdf,
+                correo,
+                nombrePaciente: datosPaciente.representante?.nombre || datosPaciente.nombre,
+              })}
+              nombreArchivo={nombreArchivo}
+              correoInicial={paciente?.correo}
+              deshabilitado={Boolean(falta)}
+            />
+            <ImpresionManuscrita
+              generarPdf={pdfSinFirma}
+              deshabilitado={Boolean(falta)}
+              etiqueta="Imprimir para firmar"
+              titulo="Consentimiento informado"
+              nota={falta || "El paciente (o su representante) y el profesional firman de puño y letra."}
+            />
+          </div>
         )}
       </div>
   );

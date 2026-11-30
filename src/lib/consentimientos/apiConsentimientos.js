@@ -13,11 +13,13 @@
  * son la primera etapa del backend (docs/firma/04 Fase 2) y se activan solos con
  * NEXT_PUBLIC_CONSENTIMIENTOS_HABILITADOS=1. Activar la firma también los activa. */
 
-import { MODO_MOCK, FIRMA_HABILITADA } from "@/lib/firma/apiFirma";
+import { MODO_MOCK } from "@/lib/firma/apiFirma";
 
-/** El backend de /consentimientos está disponible en esta instancia. */
+/** El backend de /consentimientos está disponible en esta instancia. Se lee la
+ *  variable de la firma y no FIRMA_HABILITADA: apagar la FES no debe apagar el
+ *  registro de los consentimientos de la reserva. */
 export const CONSENTIMIENTOS_EN_SERVIDOR =
-  !MODO_MOCK && (process.env.NEXT_PUBLIC_CONSENTIMIENTOS_HABILITADOS === "1" || FIRMA_HABILITADA);
+  !MODO_MOCK && (process.env.NEXT_PUBLIC_CONSENTIMIENTOS_HABILITADOS === "1" || process.env.NEXT_PUBLIC_FIRMA_HABILITADA === "1");
 import { PLANTILLAS_RESPALDO, esObligatorio } from "./textosLegales";
 
 const API = process.env.NEXT_PUBLIC_API_URL;

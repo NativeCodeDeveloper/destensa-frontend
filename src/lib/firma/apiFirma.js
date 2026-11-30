@@ -14,6 +14,7 @@
 
 import { fetchConCarga, fetchSegundoPlano } from "@/lib/fetchConCarga";
 import { crearMockFirma } from "./mockFirma";
+import { FES_DESACTIVADA } from "./estadoFirma";
 
 import { ErrorFirma } from "./errores";
 
@@ -30,8 +31,9 @@ export const MODO_MOCK =
   process.env.NEXT_PUBLIC_FIRMA_MOCK === "1" ||
   (process.env.NODE_ENV !== "production" && !BACKEND_FIRMA_LISTO);
 
-/** El panel de firma se muestra con el backend listo (NEXT_PUBLIC_FIRMA_HABILITADA=1) o en modo de prueba. Sin esto, en producción las pantallas conservan su flujo anterior. */
-export const FIRMA_HABILITADA = MODO_MOCK || BACKEND_FIRMA_LISTO;
+/** El panel de firma se muestra con el backend listo (NEXT_PUBLIC_FIRMA_HABILITADA=1) o en modo de prueba. Sin esto, en producción las pantallas conservan su flujo anterior.
+ *  FES_DESACTIVADA (estadoFirma.js) la apaga en toda la plataforma, también en desarrollo. */
+export const FIRMA_HABILITADA = !FES_DESACTIVADA && (MODO_MOCK || BACKEND_FIRMA_LISTO);
 
 export function crearApiFirma(getToken) {
   if (MODO_MOCK) return crearMockFirma();

@@ -30,12 +30,12 @@ import { toast } from "react-hot-toast";
 import { AppointmentCard } from "@/Componentes/AppointmentCard";
 import { AppointmentDrawer } from "@/Componentes/AppointmentDrawer";
 import { PagoEnCursoEvent } from "@/Componentes/PagoEnCursoEvent";
-import { getAvatarColor, getInitials } from "@/lib/designTokens";
 import { expandirBloqueosPorDia } from "@/lib/bloqueos";
 import { reservaVisibleConFiltros } from "@/lib/estadosReserva";
 import { valorEditableReserva } from "@/lib/camposReserva";
 import { TIPOS_DOCUMENTO, esDocumentoExtranjero } from "@/lib/rut";
-import { hoyCivil } from "@/lib/fechas";
+import { hoyCivil, husoCortoZona } from "@/lib/fechas";
+import { DoorOpen } from "lucide-react";
 import { format } from "date-fns";
 import { es as localeEs } from "date-fns/locale";
 
@@ -172,9 +172,8 @@ function calcularPistas(eventos) {
     return resultado;
 }
 
-// ── Encabezado de columna: avatar + nombre + conteos (fijo arriba) ──────────
+// ── Encabezado de columna: box + nombre + conteos (fijo arriba) ────────────
 function EncabezadoProfesional({ columna, totalCitas, totalBloqueos }) {
-    const colorAvatar = getAvatarColor(columna.nombre || "?");
     return (
         <div
             className="flex shrink-0 items-center gap-2.5 border-r border-slate-100 bg-white px-3 py-2.5 last:border-r-0"
@@ -182,19 +181,18 @@ function EncabezadoProfesional({ columna, totalCitas, totalBloqueos }) {
             title={columna.nombre}
         >
             <span
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-bold"
-                style={{ backgroundColor: colorAvatar.bg, color: colorAvatar.text }}
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500"
                 aria-hidden="true"
             >
-                {getInitials(columna.nombre || "?")}
+                <DoorOpen className="h-4 w-4" />
             </span>
             <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] font-semibold leading-tight text-slate-800">
-                    {columna.nombre || "Sin profesional"}
+                    {columna.nombre || "Sin box"}
                 </p>
                 <p className="mt-0.5 text-[10px] font-medium leading-tight text-slate-400">
                     {totalCitas} {totalCitas === 1 ? "cita" : "citas"}
-                    {totalBloqueos > 0 ? ` · ${totalBloqueos} bloqueos` : ""}
+                    {totalBloqueos > 0 ? ` · ${totalBloqueos} ${totalBloqueos === 1 ? "bloqueo" : "bloqueos"}` : ""}
                 </p>
             </div>
         </div>
@@ -592,7 +590,7 @@ export function VistaPanoramicaDiaria({
     }, [listaProfesionales]);
 
     const datosPorDia = useMemo(() => {
-        const vacio = { columnas: [], citasPorColumna: new Map(), bloqueosPorColumna: new Map(), totalCitas: 0, totalBloqueos: 0 };
+        const vacio = { columnas: [], citasPorColumna: new Map(), bloqueosPorColumna: new Map(), totalCitas: 0, totalBloqueos: 0, fueraDeHorario: 0 };
         if (!claveDia) return vacio;
 
         const columnas = [];
@@ -620,12 +618,16 @@ export function VistaPanoramicaDiaria({
             for (const profesional of listaProfesionales ?? []) {
                 registrarColumna(
                     profesional.id_profesional,
-                    String(profesional.nombreProfesional ?? "").trim() || "Sin profesional"
+                    String(profesional.nombreProfesional ?? "").trim() || "Sin box"
                 );
             }
         }
 
         let totalCitas = 0;
+        // Citas que caen completas fuera del horario visible (antes de horaMinima
+        // o desde horaMaxima): no se dibujan en la grilla, se informan en la barra.
+        let fueraDeHorario = 0;
+        const inicioDelDia = convertirFechaHora(claveDia, "00:00:00");
 
         // Citas del día → evento con el mismo formato que consume el calendario
         // (start/end como Date, resource con la reserva y el nombre resuelto).
@@ -636,6 +638,15 @@ export function VistaPanoramicaDiaria({
             const end = convertirFechaHora(cita.fechaFinalizacion, cita.horaFinalizacion ?? "00:00:00");
             if (!start || !end || end <= start) continue;
 
+            // Minutos contados desde el inicio del día mostrado (una cita que
+            // termina al día siguiente no se confunde con una de madrugada).
+            const inicioRelativo = (start - inicioDelDia) / 60000;
+            const finRelativo = (end - inicioDelDia) / 60000;
+            if (finRelativo <= base || inicioRelativo >= tope) {
+                fueraDeHorario += 1;
+                continue;
+            }
+
             const esPagoCurso = Number(cita.estadoPeticion) === 3;
             const nombreResuelto = cita._nombreProfesional
                 ?? nombreProfesionalPorId.get(normalizarId(cita.id_profesional))
@@ -645,7 +656,7 @@ export function VistaPanoramicaDiaria({
             // columna propia para que ninguna atención quede fuera de la vista.
             const columnaId = registrarColumna(
                 cita.id_profesional,
-                String(nombreResuelto ?? "").trim() || "Profesional inactivo"
+                String(nombreResuelto ?? "").trim() || "Box inactivo"
             );
 
             citasPorColumna.get(columnaId).push({
@@ -671,14 +682,14 @@ export function VistaPanoramicaDiaria({
 
             const columnaId = registrarColumna(
                 segmento.resource?.id_profesional,
-                String(segmento.resource?.nombreProfesional ?? "").trim() || "Profesional inactivo"
+                String(segmento.resource?.nombreProfesional ?? "").trim() || "Box inactivo"
             );
             bloqueosPorColumna.get(columnaId).push(segmento);
             totalBloqueos += 1;
         }
 
-        return { columnas, citasPorColumna, bloqueosPorColumna, totalCitas, totalBloqueos };
-    }, [reservas, bloqueos, claveDia, listaProfesionales, idProfesionalRestringido, nombreProfesionalPorId]);
+        return { columnas, citasPorColumna, bloqueosPorColumna, totalCitas, totalBloqueos, fueraDeHorario };
+    }, [reservas, bloqueos, claveDia, listaProfesionales, idProfesionalRestringido, nombreProfesionalPorId, base, tope]);
 
     const horas = useMemo(() => {
         const lista = [];
@@ -724,7 +735,7 @@ export function VistaPanoramicaDiaria({
             draft: {
                 start: evento.start,
                 end: evento.end,
-                profesional: String(cita._nombreProfesional ?? "").trim() || "Sin profesional",
+                profesional: String(cita._nombreProfesional ?? "").trim() || "Sin box",
                 estadoReserva: cita.estadoReserva ?? "reservada",
                 id_reserva: cita.id_reserva,
             },
@@ -1142,6 +1153,11 @@ export function VistaPanoramicaDiaria({
             return;
         }
 
+        if (hayChoque(nuevoInicio, nuevoFin)) {
+            toast.error("Esta hora tiene un bloqueo u hora preexistente.");
+            return;
+        }
+
         setSeleccion((prev) => (
             prev ? { ...prev, draft: { ...prev.draft, start: nuevoInicio, end: nuevoFin } } : prev
         ));
@@ -1160,7 +1176,7 @@ export function VistaPanoramicaDiaria({
         nuevoFin.setFullYear(year, month - 1, day);
 
         if (!dentroDeRangoAgenda(nuevoInicio, nuevoFin)) {
-            toast.error("Solo puedes agendar entre 08:00 y 23:00 horas, con un rango valido.");
+            toast.error(`Solo puedes agendar entre ${String(horaMinima).padStart(2, "0")}:00 y ${String(horaMaxima).padStart(2, "0")}:00 horas, con un rango válido.`);
             return;
         }
 
@@ -1241,6 +1257,8 @@ export function VistaPanoramicaDiaria({
         : "";
 
     const sinProfesionales = datosPorDia.columnas.length === 0;
+    const etiquetaHoraMinima = `${String(horaMinima).padStart(2, "0")}:00`;
+    const etiquetaHoraMaxima = `${String(horaMaxima).padStart(2, "0")}:00`;
 
     // Sin chrome de tarjeta: el calendario ya monta esta vista dentro de su
     // card (border + rounded + sombra); acá solo va la barra de datos y la grilla.
@@ -1307,7 +1325,15 @@ export function VistaPanoramicaDiaria({
                 <p className="text-[13px] font-semibold capitalize text-slate-700">
                     {fechaEtiqueta || "Vista panorámica diaria"}
                 </p>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                    {datosPorDia.fueraDeHorario > 0 && (
+                        <span
+                            className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600"
+                            title={`Citas de este día que quedan fuera del horario de la agenda (${etiquetaHoraMinima} – ${etiquetaHoraMaxima}). Revísalas en la vista Día o Semana.`}
+                        >
+                            {datosPorDia.fueraDeHorario} fuera de horario
+                        </span>
+                    )}
                     <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
                         {datosPorDia.totalCitas} {datosPorDia.totalCitas === 1 ? "cita" : "citas"}
                     </span>
@@ -1329,7 +1355,7 @@ export function VistaPanoramicaDiaria({
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10 text-slate-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
                     </svg>
-                    <p className="text-sm font-medium text-slate-400">No hay profesionales o servicios ingresados en el sistema</p>
+                    <p className="text-sm font-medium text-slate-400">No hay boxes ingresados en el sistema</p>
                 </div>
             ) : (
                 <>
@@ -1357,7 +1383,7 @@ export function VistaPanoramicaDiaria({
                                 className="sticky left-0 z-30 flex shrink-0 items-end justify-center bg-white pb-2 text-[9px] font-semibold tracking-wide text-slate-400"
                                 style={{ width: ANCHO_GUTTER }}
                             >
-                                GMT-3
+                                {husoCortoZona(fecha instanceof Date ? fecha : undefined)}
                             </div>
                             {datosPorDia.columnas.map((columna) => (
                                 <EncabezadoProfesional

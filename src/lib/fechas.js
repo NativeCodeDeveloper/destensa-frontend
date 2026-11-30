@@ -225,6 +225,16 @@ export function desfaseZona(instante, zona = ZONA_CLINICA) {
 }
 
 /**
+ * Etiqueta corta del huso para la columna de horas del calendario: "GMT-3" en
+ * verano, "GMT-4" en invierno, según el día mostrado. Nunca se escribe a mano.
+ */
+export function husoCortoZona(instante = new Date(), zona = ZONA_CLINICA) { // fecha-ok: instante, solo se lee su desfase
+  return new Intl.DateTimeFormat("en-US", { timeZone: zona, timeZoneName: "shortOffset" })
+    .formatToParts(instante)
+    .find((p) => p.type === "timeZoneName")?.value ?? "GMT";
+}
+
+/**
  * Instante del backend (ISO UTC) → "22-10-2026 22:25:57 (UTC-03:00)", en la
  * zona de la clínica. Da lo mismo la zona del equipo que lo muestra.
  */

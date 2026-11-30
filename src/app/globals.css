@@ -3,6 +3,15 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Colores de marca Destensa (logo): ciruela + ámbar. Uso: bg-marca, text-ambar… */
+@theme {
+  --color-marca: #5b1450;
+  --color-marca-oscuro: #3f0d37;
+  --color-marca-suave: #f8eff6;
+  --color-ambar: #f5a800;
+  --color-ambar-suave: #fff5dc;
+}
+
 :root,
 html {
   color-scheme: light;

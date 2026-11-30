@@ -21,6 +21,8 @@
  *     ningún usuario existente pierde el acceso por el cambio.
  */
 
+import { FES_DESACTIVADA } from "@/lib/firma/estadoFirma";
+
 // ── Perfiles ────────────────────────────────────────────────────────────────
 
 const ROL_TECNICO = "tecnico-nativecode";
@@ -249,7 +251,7 @@ const DASHBOARD_NAV_SECTIONS = [
       { label: "Receta de Lentes", href: "/dashboard/recetaLentes", icon: "fileText" },
       { label: "Solicitar Exámenes", href: "/dashboard/examenDocumento", icon: "fileText" },
       // Bandeja de firma electrónica: visible cuando la firma está habilitada en esta instancia.
-      ...(process.env.NEXT_PUBLIC_FIRMA_HABILITADA === "1" || process.env.NEXT_PUBLIC_FIRMA_MOCK === "1" || process.env.NODE_ENV !== "production"
+      ...(!FES_DESACTIVADA && (process.env.NEXT_PUBLIC_FIRMA_HABILITADA === "1" || process.env.NEXT_PUBLIC_FIRMA_MOCK === "1" || process.env.NODE_ENV !== "production")
         ? [{ label: "Documentos por firmar", href: "/dashboard/documentosPorFirmar", icon: "fileText" }]
         : []),
     ],

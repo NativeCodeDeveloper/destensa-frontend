@@ -27,7 +27,7 @@ export default function SeleccionarFechayHora() {
             </p>
             <Link
                 href="/seleccionTratamiento"
-                className="mt-4 inline-flex items-center rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-700"
+                className="mt-4 inline-flex items-center rounded-lg bg-marca px-5 py-2.5 text-sm font-semibold text-white hover:bg-marca-oscuro"
             >
                 Ir a seleccionar servicio
             </Link>
