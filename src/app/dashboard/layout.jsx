@@ -12,7 +12,6 @@ import SidebarShell from "./SidebarShell";
 import RegistroAcceso from "./RegistroAcceso";
 import NotificationProvider from "@/components/NotificationProvider";
 import DashboardPageTransition from "@/components/DashboardPageTransition";
-import CortexAssistant from "@/Componentes/CortexAssistant";
 import ProveedorTokenApi from "@/Componentes/ProveedorTokenApi";
 import { TourProvider } from "@/ContextosGlobales/TourContext";
 import SecretariaRouteGuard from "./SecretariaRouteGuard";
@@ -58,8 +57,6 @@ export default function DashboardLayout({ children }) {
                                 </DashboardPageTransition>
                             </main>
                         </div>
-
-                        <CortexAssistant />
 
                     </div>
                     </div>

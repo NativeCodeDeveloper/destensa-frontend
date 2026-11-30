@@ -4,7 +4,7 @@
 // los pasos anteriores y lo limpia al salir. El box asignado no se muestra al
 // paciente: es una decisión interna de la clínica.
 import { useRouter } from "next/navigation";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Plus } from "lucide-react";
 import { useReservaPublica } from "@/ContextosGlobales/ReservaPublicaContext";
 import PasosReserva from "../_reserva/PasosReserva";
 import SinReservaEnCurso from "../_reserva/SinReservaEnCurso";
@@ -32,6 +32,13 @@ export default function ReservaCompletada() {
         router.push("/");
     }
 
+    // Nueva reserva desde cero: se limpia el contexto para que el paso 1 no
+    // herede el tratamiento ni la fecha de la reserva recién confirmada.
+    function nuevaReserva() {
+        limpiarReserva();
+        router.push("/seleccionTratamiento");
+    }
+
     return (
         <section className="min-h-screen py-10 sm:py-14">
             <div className="mx-auto w-full max-w-5xl px-4">
@@ -57,13 +64,23 @@ export default function ReservaCompletada() {
                         Te enviaremos un recordatorio un día antes de tu atención. Si necesitas cambiar la hora, escríbenos por WhatsApp.
                     </p>
 
-                    <button
-                        type="button"
-                        onClick={volverAlInicio}
-                        className="mt-6 w-full rounded-xl bg-marca px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-marca-oscuro"
-                    >
-                        Volver al inicio
-                    </button>
+                    <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <button
+                            type="button"
+                            onClick={nuevaReserva}
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-marca px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-marca-oscuro"
+                        >
+                            <Plus className="size-4" aria-hidden />
+                            Nueva reserva
+                        </button>
+                        <button
+                            type="button"
+                            onClick={volverAlInicio}
+                            className="rounded-xl border border-slate-200 px-6 py-3.5 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+                        >
+                            Volver al inicio
+                        </button>
+                    </div>
                 </div>
             </div>
         </section>

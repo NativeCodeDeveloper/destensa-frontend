@@ -5,7 +5,7 @@
 // tratamiento; el paciente no ve ni elige box (lo asigna el backend al confirmar).
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, ChevronLeft, ChevronRight, Clock, RotateCw } from "lucide-react";
 import { desplazarMesCivil, hoyCivil, ultimoDiaMesCivil } from "@/lib/fechas";
 import { useReservaPublica } from "@/ContextosGlobales/ReservaPublicaContext";
@@ -38,6 +38,7 @@ function clasesDia(celda, seleccionada) {
 
 export default function SeleccionarFechayHora() {
     const router = useRouter();
+    const params = useParams();
     const hoy = hoyCivil();
     const mesActual = hoy.slice(0, 7);
     const { reserva, listo, seleccionarFechaHora } = useReservaPublica();
@@ -53,6 +54,12 @@ export default function SeleccionarFechayHora() {
 
     const { idTarifa, idCategoriaAtencion, duracionMin } = reserva;
 
+    // La categoría de la URL debe coincidir con el tratamiento en curso: un
+    // enlace directo a otra categoría (o una pestaña con un tratamiento viejo)
+    // vuelve al paso 1 en vez de consultar disponibilidad de otra categoría.
+    const idCategoriaRuta = Number(params?.idCategoriaAtencion);
+    const categoriaCoherente = !idCategoriaRuta || !reserva.idTarifa || Number(idCategoriaAtencion) === idCategoriaRuta;
+
     useEffect(() => {
         if (!fecha || !idTarifa) return undefined;
         let vigente = true;
@@ -67,7 +74,11 @@ export default function SeleccionarFechayHora() {
         return () => { vigente = false; };
     }, [fecha, idTarifa, idCategoriaAtencion, intento]);
 
-    if (!listo) return null;
+    useEffect(() => {
+        if (listo && !categoriaCoherente) router.replace("/seleccionTratamiento");
+    }, [listo, categoriaCoherente, router]);
+
+    if (!listo || !categoriaCoherente) return null;
     if (!idTarifa) return <SinReservaEnCurso />;
 
     const celdas = construirGrilla(mesClave, hoy);

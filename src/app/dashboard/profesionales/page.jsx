@@ -331,9 +331,12 @@ export default function Profesionales() {
                                             <h2 className="truncate text-[16px] font-semibold tracking-tight text-[#1D1D1F]">
                                                 {profesional.nombreProfesional}
                                             </h2>
-                                            {profesional.categoriaProfesional ? (
+                                            {/* Solo se muestra la categoría si sigue activa:
+                                                con la categoría eliminada (estado 0) la agenda
+                                                no debe verse como si tuviera una vigente. */}
+                                            {profesional.categoriaProfesional && Number(profesional.categoriaEstado) !== 0 ? (
                                                 <p className="mt-1 truncate text-[12px] text-[#6E6E73]">
-                                                    Categorias: {profesional.categoriaProfesional}
+                                                    Categorías: {profesional.categoriaProfesional}
                                                 </p>
                                             ) : null}
                                         </div>

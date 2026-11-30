@@ -6,7 +6,6 @@ import React, { useEffect, useState } from 'react';
 import { InputNumberDinamic } from "@/Componentes/InputNumberDinamic";
 import { ButtonDinamic } from "@/Componentes/ButtonDinamic";
 import { SelectDinamic } from "@/Componentes/SelectDinamic";
-import TutorialGuiadoTarifa from "@/Componentes/TutorialGuiadoTarifa";
 import ToasterClient from "@/Componentes/ToasterClient";
 import toast from 'react-hot-toast';
 import { useTour } from "@/ContextosGlobales/TourContext";
@@ -198,6 +197,9 @@ export default function TarifaServicio() {
     const[idCategoriaAtencion, setIdCategoriaAtencion] = useState("");
     const [categorias, setCategorias] = useState([]);
     // NICODEX: trae las categorias de atencion activas para el selector de categoria.
+    // Sin categorias el backend responde success:false con data null: es una lista
+    // vacia valida, no un error, asi que se muestra el selector con "No hay
+    // categorías ingresadas" y SIN toast.
     async function obtenerCategoriasAtencion() {
         try {
             const res = await fetch(`${API}/categoriasAtencion/seleccionarTodos`, {
@@ -207,17 +209,11 @@ export default function TarifaServicio() {
             })
 
             if (!res.ok) {
-                return toast.error('Error al cargar las categorias de las atenciones');
+                return toast.error('Error al cargar las categorías de las atenciones');
 
             }else{
                 const respuesta = await res.json();
-
-                if(respuesta.success){
-                    setCategorias(respuesta.data);
-
-                }else{
-                    return toast.error('Error al cargar las categorias de atencion, por favor intente nuevamente.');
-                }
+                setCategorias(respuesta.success ? (respuesta.data ?? []) : []);
             }
         }catch (error) {
             return toast.error('Desconexion con el servidor');
@@ -342,11 +338,6 @@ export default function TarifaServicio() {
                                 Consultas y valores por cada atención
                             </p>
                         </div>
-                        <TutorialGuiadoTarifa
-                            ariaLabel="Iniciar el tutorial guiado de tarifas de servicios agendables"
-                            className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-xl border border-slate-200 bg-white px-4 py-2 text-[13px] font-semibold text-slate-600 shadow-sm transition-all hover:border-[#E5F0FF] hover:bg-[#EBF4FF] hover:text-[#007AFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF] focus-visible:ring-offset-2 sm:self-auto"
-                            claseIcono="flex size-4 shrink-0 items-center justify-center text-[#007AFF]"
-                        />
                     </div>
                 </div>
 
@@ -366,7 +357,7 @@ export default function TarifaServicio() {
                                     value: categoria.idCategoriaAtencion,
                                     label: categoria.descripcionCategoria
                                 }))}
-                                placeholder="Selecciona una categoría"
+                                placeholder={categorias.length === 0 ? "No hay categorías ingresadas" : "Selecciona una categoría"}
                             />
                         </div>
                     </div>

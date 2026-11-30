@@ -12,6 +12,9 @@ export default function CategoriaAtenciones() {
     const [nombreCategoria, setNombreCategoria] = useState("");
     const [categoriaEnEdicion, setCategoriaEnEdicion] = useState(null);
     const [isPopupAbierto, setIsPopupAbierto] = useState(false);
+    // Categoría esperando la confirmación del popup "¿está seguro?" de eliminar.
+    const [categoriaAEliminar, setCategoriaAEliminar] = useState(null);
+    const [eliminandoCategoria, setEliminandoCategoria] = useState(false);
 
     // NICODEX: trae las categorias de atencion activas (GET /categoriasAtencion/seleccionarTodos)
     // y llena la lista. Se vuelve a llamar despues de cada guardado o eliminacion.
@@ -25,14 +28,16 @@ export default function CategoriaAtenciones() {
             });
 
             if (!res.ok) {
-                return toast.error("Error al obtener las categorias");
+                return toast.error("Error al obtener las categorías");
 
             } else {
 
                 const respuestaBackend = await res.json();
-                if(respuestaBackend.success) {
-                    setCategorias(respuestaBackend.data ?? []);
-                }
+                // Sin categorías el backend responde success:false con data null:
+                // es una lista vacía válida, no un error. Si no se limpiaba el
+                // estado, la última categoría eliminada seguía pintada hasta
+                // refrescar la página.
+                setCategorias(respuestaBackend.success ? (respuestaBackend.data ?? []) : []);
             }
         }catch (error) {
             console.error("Error al obtener las categorias:", error);
@@ -68,17 +73,17 @@ export default function CategoriaAtenciones() {
             });
 
             if (!res.ok) {
-                return toast.error("Error al registrar la categoria de atencion");
+                return toast.error("Error al registrar la categoría de atención");
             }
 
             const respuestaBackend = await res.json();
             if (respuestaBackend.success) {
-                toast.success("Categoria de atencion registrada correctamente");
+                toast.success("Categoría de atención registrada correctamente");
                 setNombreCategoria("");
                 setIsPopupAbierto(false);
                 await obtenerCategorias();
             } else {
-                return toast.error("Error al registrar la categoria de atencion");
+                return toast.error("Error al registrar la categoría de atención");
             }
         } catch (error) {
             console.error("Error al registrar la categoria:", error);
@@ -100,18 +105,18 @@ export default function CategoriaAtenciones() {
             });
 
             if (!res.ok) {
-                return toast.error("Error al actualizar la categoria de atencion");
+                return toast.error("Error al actualizar la categoría de atención");
             }
 
             const respuestaBackend = await res.json();
             if (respuestaBackend.success) {
-                toast.success("Categoria de atencion actualizada correctamente");
+                toast.success("Categoría de atención actualizada correctamente");
                 setCategoriaEnEdicion(null);
                 setNombreCategoria("");
                 setIsPopupAbierto(false);
                 await obtenerCategorias();
             } else {
-                return toast.error("Error al actualizar la categoria de atencion");
+                return toast.error("Error al actualizar la categoría de atención");
             }
         } catch (error) {
             console.error("Error al actualizar la categoria:", error);
@@ -125,7 +130,7 @@ export default function CategoriaAtenciones() {
         const descripcionCategoria = nombreCategoria.trim();
 
         if (!descripcionCategoria) {
-            return toast.error("Debe escribir el nombre de la categoria. No es posible registrar categorias en blanco.");
+            return toast.error("Debe escribir el nombre de la categoría. No es posible registrar categorías en blanco.");
         }
 
         if (categoriaEnEdicion) {
@@ -136,13 +141,17 @@ export default function CategoriaAtenciones() {
     }
 
     // NICODEX: elimina logicamente una categoria (POST /categoriasAtencion/eliminar,
-    // queda con estado 0) y refresca la lista desde la base.
-    async function eliminarCategoria(idCategoriaAtencion){
+    // queda con estado 0) y refresca la lista desde la base. Solo corre despues de
+    // que el popup de confirmacion aprueba la eliminacion.
+    async function eliminarCategoria(categoria){
+        const idCategoriaAtencion = categoria?.idCategoriaAtencion;
         try {
 
             if(idCategoriaAtencion === null || idCategoriaAtencion === undefined || idCategoriaAtencion === 0){
-                return toast.error("No se puede eliminar la categoria de atencion. Debe seleccionar una categoria de atencion");
+                return toast.error("No se puede eliminar la categoría de atención. Debe seleccionar una categoría de atención");
             }
+
+            setEliminandoCategoria(true);
 
             const res = await fetch(`${API}/categoriasAtencion/eliminar`,{
                 method: "POST",
@@ -154,19 +163,22 @@ export default function CategoriaAtenciones() {
             })
 
             if(!res.ok){
-                return toast.error("Error al eliminar la categoria de atencion");
+                return toast.error("Error al eliminar la categoría de atención");
             }
 
             const respuestaBackend = await res.json();
             if(respuestaBackend.success){
-                toast.success("Categoria de atencion eliminada correctamente");
+                toast.success("Categoría de atención eliminada correctamente");
+                setCategoriaAEliminar(null);
                 await obtenerCategorias();
             }else{
-                return toast.error("Error al eliminar la categoria de atencion");
+                return toast.error("Error al eliminar la categoría de atención");
             }
         }catch (e) {
             console.error("Error al eliminar la categoria:", e);
-            return toast.error("Error al eliminar la categoria de atencion");
+            return toast.error("Error al eliminar la categoría de atención");
+        }finally {
+            setEliminandoCategoria(false);
         }
     }
 
@@ -179,10 +191,10 @@ export default function CategoriaAtenciones() {
                 <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div>
                         <h1 className="text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">
-                            Gestion de Categorias de Atencion
+                            Gestión de Categorías de Atención
                         </h1>
                         <p className="mt-1 text-[13px] text-slate-500">
-                            Crea y administra las categorias de atencion de tus profesionales.
+                            Crea y administra las categorías de atención de tus profesionales.
                         </p>
                     </div>
                     <button
@@ -193,7 +205,7 @@ export default function CategoriaAtenciones() {
                         <svg xmlns="http://www.w3.org/2000/svg" className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
                         </svg>
-                        Nueva Categoria
+                        Nueva Categoría
                     </button>
                 </div>
 
@@ -205,7 +217,7 @@ export default function CategoriaAtenciones() {
                                 <svg xmlns="http://www.w3.org/2000/svg" className="size-4 text-[#007AFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z" />
                                 </svg>
-                                <h2 className="text-sm font-semibold text-slate-700">Lista de Categorias de Atencion</h2>
+                                <h2 className="text-sm font-semibold text-slate-700">Lista de Categorías de Atención</h2>
                             </div>
                             <span className="inline-flex items-center justify-center h-6 min-w-[24px] px-2 rounded-full text-xs font-bold bg-[#EBF4FF] text-[#007AFF]">
                                 {categorias.length}
@@ -218,8 +230,8 @@ export default function CategoriaAtenciones() {
                                     <svg xmlns="http://www.w3.org/2000/svg" className="size-8 text-slate-300 mx-auto mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
                                     </svg>
-                                    <p className="text-sm text-slate-500">No hay categorias de atencion registradas todavia.</p>
-                                    <p className="text-xs text-slate-400 mt-1">Crea una nueva categoria usando el boton superior.</p>
+                                    <p className="text-sm text-slate-500">No hay categorías de atención registradas todavía.</p>
+                                    <p className="text-xs text-slate-400 mt-1">Crea una nueva categoría usando el botón superior.</p>
                                 </div>
                             ) : (
                                 <div className="space-y-2 max-h-[32rem] overflow-y-auto pr-1">
@@ -249,7 +261,7 @@ export default function CategoriaAtenciones() {
                                                 </button>
                                                 <button
                                                     type="button"
-                                                    onClick={() => eliminarCategoria(categoria.idCategoriaAtencion)}
+                                                    onClick={() => setCategoriaAEliminar(categoria)}
                                                     className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-200 active:scale-[0.98] transition disabled:opacity-60 disabled:cursor-not-allowed"
                                                 >
                                                     <svg xmlns="http://www.w3.org/2000/svg" className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -280,8 +292,8 @@ export default function CategoriaAtenciones() {
                                 </svg>
                             </div>
                             <div>
-                                <h3 className="text-base font-bold text-slate-800">{categoriaEnEdicion ? "Editar Categoria de Atencion" : "Nueva Categoria de Atencion"}</h3>
-                                <p className="text-[11px] text-slate-400 font-medium">{categoriaEnEdicion ? "Actualiza el nombre de la categoria" : "Ingresa el nombre de la categoria"}</p>
+                                <h3 className="text-base font-bold text-slate-800">{categoriaEnEdicion ? "Editar Categoría de Atención" : "Nueva Categoría de Atención"}</h3>
+                                <p className="text-[11px] text-slate-400 font-medium">{categoriaEnEdicion ? "Actualiza el nombre de la categoría" : "Ingresa el nombre de la categoría"}</p>
                             </div>
                         </div>
 
@@ -290,7 +302,7 @@ export default function CategoriaAtenciones() {
                             <div className="space-y-4 p-6">
                                 <div className="space-y-1.5">
                                     <label htmlFor="descripcionCategoria" className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">
-                                        Nombre de la categoria
+                                        Nombre de la categoría
                                     </label>
                                     <input
                                         id="descripcionCategoria"
@@ -298,7 +310,7 @@ export default function CategoriaAtenciones() {
                                         type="text"
                                         value={nombreCategoria}
                                         onChange={(event) => setNombreCategoria(event.target.value)}
-                                        placeholder="Ej: Odontologia, Psicologia..."
+                                        placeholder="Ej: Odontología, Psicología..."
                                         autoFocus
                                         className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-[13px] text-slate-700 shadow-sm outline-none focus:border-[#007AFF] focus:ring-2 focus:ring-[#007AFF]/10 placeholder:text-slate-400 transition"
                                     />
@@ -318,10 +330,62 @@ export default function CategoriaAtenciones() {
                                     type="submit"
                                     className="rounded-2xl bg-[#007AFF] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-[#0066FF] active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
                                 >
-                                    {categoriaEnEdicion ? "Actualizar" : "Ingresar Categoria"}
+                                    {categoriaEnEdicion ? "Actualizar" : "Ingresar Categoría"}
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Popup: confirmación de eliminación de categoría de atención */}
+            {categoriaAEliminar && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                    <div className="fixed inset-0 bg-black/30 backdrop-blur-sm" onClick={() => !eliminandoCategoria && setCategoriaAEliminar(null)} />
+                    <div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+                        {/* Header */}
+                        <div className="px-6 py-5 border-b border-slate-100 flex items-center gap-3">
+                            <div className="h-10 w-10 rounded-xl bg-red-50 flex items-center justify-center text-red-600">
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                                </svg>
+                            </div>
+                            <div>
+                                <h3 className="text-base font-bold text-slate-800">Eliminar categoría de atención</h3>
+                                <p className="text-[11px] text-slate-400 font-medium">Esta acción no se puede deshacer desde el panel</p>
+                            </div>
+                        </div>
+
+                        {/* Mensaje de confirmación */}
+                        <div className="px-6 py-5 space-y-3">
+                            <p className="text-sm font-semibold text-slate-800 leading-relaxed">
+                                ¿Está seguro de que desea eliminar la categoría de atención <span className="text-red-600">«{categoriaAEliminar.descripcionCategoria}»</span>?
+                            </p>
+                            <p className="text-sm text-slate-600 leading-relaxed">
+                                Si la elimina, ningún servicio ni agenda relacionada a esta categoría se verá reflejada en el sistema.
+                                La categoría es el eje central del sistema de agendamiento.
+                            </p>
+                        </div>
+
+                        {/* Footer */}
+                        <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 bg-slate-50/50 px-6 py-4">
+                            <button
+                                type="button"
+                                onClick={() => setCategoriaAEliminar(null)}
+                                disabled={eliminandoCategoria}
+                                className="rounded-2xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 transition-all duration-150 hover:bg-slate-50 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+                            >
+                                Cancelar
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => eliminarCategoria(categoriaAEliminar)}
+                                disabled={eliminandoCategoria}
+                                className="rounded-2xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-red-700 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+                            >
+                                {eliminandoCategoria ? "Eliminando..." : "Eliminar"}
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}

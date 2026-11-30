@@ -20,6 +20,7 @@ const MENSAJES_ERROR = {
     conflicto: "Esa hora acaba de ocuparse. Vuelve al paso anterior y elige otra.",
     fechaPasada: "La fecha elegida ya pasó. Elige otra fecha.",
     horaPasada: "La hora elegida ya pasó. Elige otra hora.",
+    diaNoHabil: "Ese día no tiene atención. Vuelve al paso anterior y elige otra fecha.",
     fueraDeHorario: "La hora elegida está fuera del horario de atención.",
     tarifaNoEncontrada: "El tratamiento ya no está disponible. Elige otro.",
     sinConexion: "No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.",

@@ -227,7 +227,7 @@ export default function AgendaCitas() {
         const profesional = listaProfesionales.find(
             (item) => String(item.id_profesional) === String(reserva?.id_profesional)
         );
-        return profesional?.nombreProfesional ?? "Sin profesional";
+        return profesional?.nombreProfesional ?? "Sin ubicación";
     }
 
     function normalizarRut(rutValor) {
@@ -416,7 +416,7 @@ export default function AgendaCitas() {
             })
 
             if (!res.ok) {
-                return toast.error('Error al cargar los profesionales, por favor intente nuevamente.');
+                return toast.error('Error al cargar las ubicaciones, por favor intente nuevamente.');
             } else {
                 const respustaBackend = await res.json();
                 if(respustaBackend){
@@ -428,11 +428,11 @@ export default function AgendaCitas() {
                         setId_profesional(agendaAsignadaExiste ? idProfesionalAgendaAsignada : "");
                     }
                 } else {
-                    return toast.error('Error al cargar los profesionales, por favor intente nuevamente.');
+                    return toast.error('Error al cargar las ubicaciones, por favor intente nuevamente.');
                 }
             }
         } catch (error) {
-            return toast.error('Error al cargar los profesionales, por favor intente nuevamente.');
+            return toast.error('Error al cargar las ubicaciones, por favor intente nuevamente.');
         }
     }
 
@@ -781,7 +781,7 @@ export default function AgendaCitas() {
                 "Nombre Paciente": reserva.nombrePaciente || "",
                 "Apellido Paciente": reserva.apellidoPaciente || "",
                 "RUT": reserva.rut || "",
-                "Profesional": obtenerNombreProfesionalReserva(reserva),
+                "Ubicación": obtenerNombreProfesionalReserva(reserva),
                 "Motivo": reserva.motivo_reserva || "",
                 "Previsión": reserva.prevision || "No indicado",
                 "Comentario": reserva.comentario || "No indicado",
@@ -1053,7 +1053,7 @@ export default function AgendaCitas() {
                             info={{
                                 informacion: 'Panel principal de la agenda: aquí ves y gestionas todas las citas registradas en el sistema.',
                                 pasos: [
-                                    'Abre el panel de filtros para buscar por paciente, profesional, fecha o estado.',
+                                    'Abre el panel de filtros para buscar por paciente, ubicación, fecha o estado.',
                                     'Revisa las tarjetas superiores (Total, Confirmadas, Asiste, Anuladas, Finalizadas) para un resumen rápido.',
                                     'Usa el menú de acciones de cada fila para cambiar el estado de asistencia de una cita.',
                                     'Presiona "Fichas Clínicas" para ir directo al historial médico del paciente.',
@@ -1096,16 +1096,16 @@ export default function AgendaCitas() {
                                         </div>
                                     </div>
                                     <div className="space-y-2">
-                                        <label className="text-[12px] font-medium text-slate-400 ml-1">Profesional</label>
+                                        <label className="text-[12px] font-medium text-slate-400 ml-1">Ubicación</label>
                                         {idProfesionalAgendaActiva ? (
                                             <div className="flex h-9 w-full items-center rounded-xl border border-[#007AFF]/20 bg-[#007AFF]/[0.06] px-3 text-[12px] font-semibold text-[#1D1D1F]">
-                                                {listaProfesionales.find((profesional) => String(profesional.id_profesional) === idProfesionalAgendaActiva)?.nombreProfesional || "Agenda asignada"}
+                                                {listaProfesionales.find((profesional) => String(profesional.id_profesional) === idProfesionalAgendaActiva)?.nombreProfesional || "Ubicación asignada"}
                                             </div>
                                         ) : (
                                             <Select value={String(id_profesional || "null")} onValueChange={(v) => setId_profesional(v === "null" ? "" : v)}>
-                                                <SelectTrigger className="h-9 w-full rounded-xl border-slate-200 bg-white"><SelectValue placeholder="Seleccionar profesional..." /></SelectTrigger>
+                                                <SelectTrigger className="h-9 w-full rounded-xl border-slate-200 bg-white"><SelectValue placeholder="Seleccionar ubicación..." /></SelectTrigger>
                                                 <SelectContent>
-                                                    <SelectItem value="null">Todos los profesionales</SelectItem>
+                                                    <SelectItem value="null">Todas las ubicaciones</SelectItem>
                                                     {listaProfesionales.map((p) => (<SelectItem key={p.id_profesional} value={String(p.id_profesional)}>{p.nombreProfesional}</SelectItem>))}
                                                 </SelectContent>
                                             </Select>
@@ -1236,18 +1236,15 @@ export default function AgendaCitas() {
                                                         <p className="min-w-0 truncate text-[14px] font-medium text-slate-500">Con {obtenerNombreProfesionalReserva(data)}</p>
                                                     </div>
 
-                                                    {/* Previsión y comentario, con el lápiz para editar el comentario. */}
+                                                    {/* Comentario, con el lápiz para editarlo. */}
                                                     <div className="flex items-center gap-2.5">
                                                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-slate-500">
                                                             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                                                             </svg>
                                                         </span>
                                                         <div className="min-w-0 flex-1 leading-tight">
-                                                            <p className={`truncate text-[14px] font-semibold ${esNoIndicado(data.prevision) ? "text-slate-400" : "text-slate-700"}`}>
-                                                                {esNoIndicado(data.prevision) ? "Previsión no indicada" : data.prevision}
-                                                            </p>
-                                                            <p className="mt-0.5 truncate text-[13px] font-medium text-slate-400" title={esNoIndicado(data.comentario) ? undefined : data.comentario}>
+                                                            <p className={`truncate text-[14px] font-semibold ${esNoIndicado(data.comentario) ? "text-slate-400" : "text-slate-700"}`} title={esNoIndicado(data.comentario) ? undefined : data.comentario}>
                                                                 {esNoIndicado(data.comentario) ? "Sin Comentarios" : data.comentario}
                                                             </p>
                                                         </div>
@@ -1283,10 +1280,9 @@ export default function AgendaCitas() {
                                     <TableRow className="bg-slate-50/50 hover:bg-slate-50/50 border-b border-slate-100">
                                         <TableHead className="w-[112px] text-left text-[12px] font-medium text-slate-400 py-5 pl-8">Horario</TableHead>
                                         <TableHead className="w-[17%] text-left text-[12px] font-medium text-slate-400 py-5">Identidad Paciente</TableHead>
-                                        <TableHead className="w-[136px] text-left text-[12px] font-medium text-slate-400 py-5">Profesional</TableHead>
+                                        <TableHead className="w-[136px] text-left text-[12px] font-medium text-slate-400 py-5">Ubicación</TableHead>
                                         <TableHead className="w-[13%] text-left text-[12px] font-medium text-slate-400 py-5">Motivo</TableHead>
-                                        <TableHead className="w-[84px] text-left text-[12px] font-medium text-slate-400 py-5">Previsión</TableHead>
-                                        <TableHead className="w-[11%] text-left text-[12px] font-medium text-slate-400 py-5">Comentario</TableHead>
+                                        <TableHead className="w-[17%] text-left text-[12px] font-medium text-slate-400 py-5">Comentario</TableHead>
                                         <TableHead className="w-[150px] text-left text-[12px] font-medium text-slate-400 py-5">Control de Estado</TableHead>
                                         {canSeeFichasClinicas && (
                                             <TableHead className="w-[128px] text-center text-[12px] font-medium text-slate-400 py-5 pr-6">Ficha</TableHead>
@@ -1328,15 +1324,6 @@ export default function AgendaCitas() {
                                                             <span className="text-[13px] font-bold text-[#007AFF] mt-0.5">${reserva.monto_reserva}</span>
                                                         ) : null}
                                                     </div>
-                                                </TableCell>
-                                                <TableCell className="py-6">
-                                                    {esNoIndicado(reserva.prevision) ? (
-                                                        <span className="block truncate text-[13px] font-semibold text-slate-400">NO INDICADA</span>
-                                                    ) : (
-                                                        <span className="block truncate text-[13px] font-semibold text-slate-700" title={reserva.prevision}>
-                                                            {reserva.prevision}
-                                                        </span>
-                                                    )}
                                                 </TableCell>
                                                 <TableCell className="py-6">
                                                     {!esNoIndicado(reserva.comentario) ? (
