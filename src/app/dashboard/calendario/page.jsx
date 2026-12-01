@@ -2033,6 +2033,11 @@ function CalendarioContent() {
                 toast.error("No puede mover la reserva a un horario ocupado.");
                 return false;
             }
+            // El backend también exige que el box destino sea de la misma categoría.
+            if (!res.ok && respuestaBackend.message === "categoriaDistinta") {
+                toast.error(`Esta cita solo puede moverse a un box de ${respuestaBackend.categoria || "su misma categoría"}.`);
+                return false;
+            }
             if (!res.ok) {
                 toast.error("El servidor no responde");
                 return false;
