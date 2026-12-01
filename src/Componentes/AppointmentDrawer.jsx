@@ -1250,9 +1250,10 @@ export function AppointmentDrawer({
   return createPortal(
     <>
       {/* Overlay semitransparente */}
+      {/* Sin pointer-events en el velo: la grilla (p. ej. vista panorámica) sigue
+          recibiendo arrastres para ajustar el horario con el drawer abierto. */}
       <div
-        className="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[2px] transition-opacity duration-200"
-        onClick={onClose}
+        className="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[2px] transition-opacity duration-200 pointer-events-none"
         aria-hidden="true"
       />
 
@@ -1260,7 +1261,7 @@ export function AppointmentDrawer({
       <aside
         ref={drawerRef}
         data-tour="reserva-drawer"
-        className="fixed right-2.5 top-2.5 bottom-2.5 z-50 flex w-[calc(100%-1.25rem)] max-w-[420px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_24px_70px_rgba(15,23,42,0.16)]"
+        className="fixed right-2.5 top-2.5 bottom-2.5 z-50 flex w-[calc(100%-1.25rem)] max-w-[420px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_24px_70px_rgba(15,23,42,0.16)] pointer-events-auto"
         style={{ animation: "slideInRight 0.22s cubic-bezier(0.16, 1, 0.3, 1)" }}
       >
         {/* Header del drawer */}
@@ -1272,8 +1273,8 @@ export function AppointmentDrawer({
             <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-slate-900 leading-snug mt-0.5">
               {title}
             </h2>
-            {/* Al crear desde la panorámica la reserva va a la agenda del profesional
-                de la columna clickeada — puede no ser la que tiene activa el selector. */}
+            {/* Al crear desde la panorámica la reserva va a la agenda de la columna
+                clickeada — puede no ser la que tiene activa el selector. */}
             {mode === "create" && selectionDraft?.profesional && (
               <p className="mt-1 text-[11px] font-medium text-slate-400">
                 Agenda de {selectionDraft.profesional}

@@ -1,5 +1,4 @@
 import Link from "next/link";
-
 /** Se muestra cuando se entra a un paso sin haber completado los anteriores. */
 export default function SinReservaEnCurso({ titulo = "No hay una reserva en curso" }) {
     return (

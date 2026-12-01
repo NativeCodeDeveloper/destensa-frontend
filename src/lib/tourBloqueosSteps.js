@@ -33,8 +33,8 @@ export const TOUR_BLOQUEOS_STEPS = [
   {
     id: "bloqueos-tour-profesional",
     selector: '[data-tour="bloqueo-profesional"]',
-    title: "Profesional",
-    description: "En primer lugar se selecciona el <strong>profesional</strong> cuya agenda se desea bloquear; el bloqueo aplica únicamente a él. Si la cuenta tiene una <strong>agenda asignada</strong>, el profesional aparece fijado y no puede modificarse.",
+    title: "Agenda",
+    description: "En primer lugar se selecciona la <strong>agenda</strong> que se desea bloquear; el bloqueo aplica únicamente a esa agenda. Si la cuenta tiene una <strong>agenda asignada</strong>, aparece fijada y no puede modificarse.",
     side: "right",
   },
   {
@@ -91,13 +91,13 @@ export const TOUR_BLOQUEOS_STEPS = [
     id: "bloqueos-tour-listado",
     selector: '[data-tour="bloqueos-listado"]',
     title: "Bloqueos activos",
-    description: "Cada bloqueo activo aparece en este listado con su <strong>profesional, motivo, día y horario</strong>. Al seleccionar una fila es posible revisarlo o <strong>liberar ese día</strong> en particular sin afectar los demás; también existen las opciones de <strong>refrescar</strong> y <strong>eliminar todos</strong>.",
+    description: "Cada bloqueo activo aparece en este listado con su <strong>agenda, motivo, día y horario</strong>. Al seleccionar una fila es posible revisarlo o <strong>liberar ese día</strong> en particular sin afectar los demás; también existen las opciones de <strong>refrescar</strong> y <strong>eliminar todos</strong>.",
     side: "left",
   },
   {
     id: "bloqueos-tour-final",
     selector: null,
     title: "Tutorial completado",
-    description: "Con esto usted sabe cómo bloquear la agenda: elegir el profesional, seleccionar los días —específicos o por rango—, definir el horario y el motivo, y confirmar. Recuerde que este recorrido fue <strong>ilustrativo</strong>: no se creó ningún bloqueo. Puede repetirlo cuando lo estime conveniente.",
+    description: "Con esto usted sabe cómo bloquear la agenda: elegir la agenda, seleccionar los días —específicos o por rango—, definir el horario y el motivo, y confirmar. Recuerde que este recorrido fue <strong>ilustrativo</strong>: no se creó ningún bloqueo. Puede repetirlo cuando lo estime conveniente.",
   },
 ];

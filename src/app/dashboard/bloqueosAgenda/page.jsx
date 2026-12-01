@@ -136,11 +136,11 @@ export default function BloqueosAgendas() {
                 headers: { Accept: 'application/json' },
                 mode: 'cors'
             });
-            if (!res.ok) return toast.error('Error al cargar los profesionales.');
+            if (!res.ok) return toast.error('Error al cargar las agendas.');
             const data = await res.json();
             if (data) setListaProfesionales(data);
         } catch {
-            toast.error('Error al cargar los profesionales.');
+            toast.error('Error al cargar las agendas.');
         }
     }
 
@@ -214,17 +214,17 @@ export default function BloqueosAgendas() {
                 body: JSON.stringify({ id_profesional: id }),
                 mode: 'cors'
             });
-            if (!res.ok) return toast.error("Error al cargar los bloqueos del profesional.");
+            if (!res.ok) return toast.error("Error al cargar los bloqueos de la agenda.");
             const data = await res.json();
             setListaBloqueos(data);
         } catch {
-            toast.error("No fue posible cargar los bloqueos del profesional.");
+            toast.error("No fue posible cargar los bloqueos de la agenda.");
         }
     }
 
     async function insertarBloqueosMultiples() {
         if (!id_profesional) {
-            return toast.error("Debes seleccionar un profesional.");
+            return toast.error("Debes seleccionar una agenda.");
         }
 
         if (!horaInicio || !horaFinalizacion || !motivo || diasSeleccionados.length === 0) {
@@ -431,9 +431,9 @@ export default function BloqueosAgendas() {
 
                             <div className="p-6 space-y-5">
 
-                                {/* Profesional */}
+                                {/* Agenda */}
                                 <div data-tour="bloqueo-profesional" data-tour-completo={Boolean(id_profesional)} className="space-y-2">
-                                    <label className="text-[12px] font-medium text-slate-500 ml-1">Profesional</label>
+                                    <label className="text-[12px] font-medium text-slate-500 ml-1">Agenda</label>
                                     {idProfesionalAgendaActiva ? (
                                         <div className="flex h-10 w-full items-center rounded-xl border border-[#007AFF]/20 bg-[#007AFF]/[0.06] px-3 text-[13px] font-semibold text-[#1D1D1F]">
                                             {listaProfesionales.find((profesional) => String(profesional.id_profesional) === idProfesionalAgendaActiva)?.nombreProfesional || "Agenda asignada"}
@@ -446,7 +446,7 @@ export default function BloqueosAgendas() {
                                                 value: p.id_profesional,
                                                 label: p.nombreProfesional
                                             }))}
-                                            placeholder="Selecciona un profesional"
+                                            placeholder="Selecciona una agenda"
                                         />
                                     )}
                                 </div>
@@ -715,7 +715,7 @@ export default function BloqueosAgendas() {
                                 <Table className="w-full table-fixed">
                                     <TableHeader className="bg-slate-50/50">
                                         <TableRow className="hover:bg-transparent border-slate-100">
-                                            <TableHead className="text-[12px] font-medium text-slate-400 py-3 w-[28%]">Profesional</TableHead>
+                                            <TableHead className="text-[12px] font-medium text-slate-400 py-3 w-[28%]">Agenda</TableHead>
                                             <TableHead className="text-[12px] font-medium text-slate-400 py-3 w-[20%]">Motivo</TableHead>
                                             <TableHead className="text-[12px] font-medium text-slate-400 py-3 w-[20%]">Día</TableHead>
                                             <TableHead className="text-[12px] font-medium text-slate-400 py-3 w-[24%]">Horario</TableHead>
@@ -769,7 +769,7 @@ export default function BloqueosAgendas() {
                                                         <p className="text-sm font-medium text-slate-400">
                                                             {id_profesional
                                                                 ? "No hay bloqueos registrados"
-                                                                : "Selecciona un profesional para ver sus bloqueos"}
+                                                                : "Selecciona una agenda para ver sus bloqueos"}
                                                         </p>
                                                     </div>
                                                 </TableCell>
@@ -803,7 +803,7 @@ export default function BloqueosAgendas() {
                             <p className="text-[13px] text-slate-600 leading-relaxed">
                                 ¿Deseas eliminar <span className="font-bold text-slate-800">todos los bloqueos</span> de{" "}
                                 <span className="font-bold text-slate-800">{listaProfesionales.find(p => String(p.id_profesional) === String(id_profesional))?.nombreProfesional}</span>?
-                                Los demás profesionales no serán afectados.
+                                Las demás agendas no serán afectadas.
                             </p>
                         </div>
                         <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 bg-slate-50/50 px-6 py-4">
@@ -882,7 +882,7 @@ export default function BloqueosAgendas() {
 
                         <div className="space-y-4 p-6">
                             <div className="space-y-1.5">
-                                <label className="text-[12px] font-medium text-slate-400 ml-1">Profesional</label>
+                                <label className="text-[12px] font-medium text-slate-400 ml-1">Agenda</label>
                                 <div className="rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-[13px] font-semibold text-slate-700">
                                     {bloqueoSeleccionado.nombreProfesional}
                                 </div>

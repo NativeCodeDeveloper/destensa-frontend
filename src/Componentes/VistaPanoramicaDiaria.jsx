@@ -216,6 +216,7 @@ function CuerpoProfesional({
     onMouseDownCita,
     onMouseClickFondo,
     vistaPrevia,
+    borradorCreacion,
     registrarColumnaRef,
     // Ref del padre con el timestamp del último arrastre: los clicks sintéticos
     // posteriores a soltar no deben abrir el detalle de la lámina.
@@ -278,6 +279,34 @@ function CuerpoProfesional({
                         border: "1px solid rgba(0, 122, 255, 0.35)",
                     }}
                 />
+            )}
+            {!vistaPrevia && borradorCreacion && (
+                <div
+                    className="pointer-events-none absolute inset-x-0.5 z-[3] overflow-hidden rounded-xl"
+                    style={{
+                        top: (borradorCreacion.inicioMin - base) * PX_POR_MINUTO,
+                        height: Math.max(
+                            ALTO_MINIMO_BLOQUE,
+                            (borradorCreacion.finMin - borradorCreacion.inicioMin) * PX_POR_MINUTO
+                        ),
+                        background: borradorCreacion.esBloqueo
+                            ? "rgba(107, 114, 128, 0.12)"
+                            : "rgba(0, 122, 255, 0.10)",
+                        border: borradorCreacion.esBloqueo
+                            ? "1px solid rgba(107, 114, 128, 0.35)"
+                            : "1px solid rgba(0, 122, 255, 0.35)",
+                    }}
+                >
+                    <AppointmentCard
+                        event={{
+                            tipo: "seleccion",
+                            title: borradorCreacion.titulo,
+                            start: borradorCreacion.start,
+                            end: borradorCreacion.end,
+                        }}
+                        currentView="week"
+                    />
+                </div>
             )}
             {vistaPrevia?.tipo === "mover" && vistaPrevia.evento && (
                 <div
@@ -386,10 +415,8 @@ export function VistaPanoramicaDiaria({
     horaMinima = 8,
     horaMaxima = 23,
     onDescartarSeleccionTemporal,
-    // Clic o arrastre sobre un hueco libre de una columna: (id_profesional,
-    // nombreProfesional, start, end) — el calendario abre su drawer de creación
-    // para ese profesional. Sin onAgendar el fondo de la columna no hace nada.
-    onAgendar,
+    onConfirmarCreacion,
+    onBloquearCreacion,
     // Soltar una cita arrastrada en otra columna/horario: (reserva,
     // id_profesionalDestino, nombreProfesionalDestino, start, end). Sin ella las
     // citas no se pueden mover desde la grilla.
@@ -456,7 +483,7 @@ export function VistaPanoramicaDiaria({
                         body: JSON.stringify({ id_profesional: idProfesionalRestringido }),
                     }).then(async (res) => {
                         if (!res.ok) {
-                            toast.error("No fue posible cargar las agendas del profesional");
+                            toast.error("No fue posible cargar la agenda seleccionada");
                             return [];
                         }
                         const data = await res.json();
@@ -704,6 +731,68 @@ export function VistaPanoramicaDiaria({
         setSeleccion(null);
     }
 
+    function formularioCreacionVacio() {
+        return {
+            nombrePaciente: "",
+            apellidoPaciente: "",
+            rut: "",
+            tipo_documento: TIPOS_DOCUMENTO.RUT,
+            telefono: "",
+            email: "",
+            motivoBloqueo: "",
+            prestacion: "",
+            modalidad: "presencial",
+            monto_reserva: "",
+            motivo_reserva: "",
+            prevision: "",
+            comentario: "",
+            fechasRepeticion: [],
+            confirmacionFechasRepeticion: false,
+        };
+    }
+
+    function abrirCreacionEnColumna(idColumna, nombreColumna, start, end) {
+        onDescartarSeleccionTemporal?.();
+        setSeleccion({
+            modo: "create",
+            cita: {
+                id_profesional: idColumna,
+                _nombreProfesional: nombreColumna,
+            },
+            draft: {
+                start,
+                end,
+                profesional: nombreColumna || "Sin box",
+                estadoReserva: "reservada",
+                id_reserva: null,
+            },
+            form: formularioCreacionVacio(),
+        });
+    }
+
+    async function confirmarCreacion() {
+        if (seleccion?.modo !== "create") return;
+        const idProfesional = normalizarId(seleccion.cita?.id_profesional);
+        const ok = await onConfirmarCreacion?.({
+            idProfesional,
+            nombreProfesional: seleccion.draft?.profesional ?? "",
+            draft: seleccion.draft,
+            form: seleccion.form,
+        });
+        if (ok) cerrarSeleccion();
+    }
+
+    async function bloquearHorarioSeleccionado(motivo) {
+        if (seleccion?.modo !== "create") return;
+        const idProfesional = normalizarId(seleccion.cita?.id_profesional);
+        const ok = await onBloquearCreacion?.({
+            idProfesional,
+            draft: seleccion.draft,
+            motivo,
+        });
+        if (ok) cerrarSeleccion();
+    }
+
     function abrirEvento(evento) {
         if (evento?.tipo === "bloqueo") {
             const bloqueo = evento.resource ?? evento;
@@ -843,15 +932,16 @@ export function VistaPanoramicaDiaria({
     }
 
     function iniciarArrastreCreacion(columna, event) {
-        if (!onAgendar || event.button !== 0) return;
+        if (event.button !== 0) return;
         const idColumna = columna?.id && columna.id !== "sin-profesional" ? columna.id : "";
         if (!idColumna) return;
         const crudo = minutosDeCursor(idColumna, event.clientY);
         if (crudo === null) return;
         const anclaMin = Math.max(base, Math.min(Math.floor(crudo / PASO_MINUTOS) * PASO_MINUTOS, tope - PASO_MINUTOS));
-        // Si el slot inicial ya está ocupado o es pasado, no hay selección: el
-        // click posterior correrá la validación con su toast explicativo.
-        if (!validarRango(idColumna, anclaMin, anclaMin + PASO_MINUTOS, null)) return;
+        if (!validarRango(idColumna, anclaMin, anclaMin + PASO_MINUTOS, null)) {
+            toastDeRangoInvalido(anclaMin);
+            return;
+        }
         event.preventDefault();
 
         arrastreRef.current = { tipo: "crear", anclaMin, idColumnaOrigen: idColumna, seMovio: false, startX: event.clientX, startY: event.clientY };
@@ -1045,9 +1135,30 @@ export function VistaPanoramicaDiaria({
                 toastDeRangoInvalido(rango.inicioMin);
                 return;
             }
-            cerrarSeleccion();
-            onDescartarSeleccionTemporal?.();
-            onAgendar(rango.idColumna, nombreDeColumna(rango.idColumna), fechaDeMinutos(rango.inicioMin), fechaDeMinutos(rango.finMin));
+            const start = fechaDeMinutos(rango.inicioMin);
+            const end = fechaDeMinutos(rango.finMin);
+            const nombreColumna = nombreDeColumna(rango.idColumna);
+
+            if (seleccion?.modo === "create") {
+                setSeleccion((prev) => (
+                    prev ? {
+                        ...prev,
+                        cita: {
+                            id_profesional: rango.idColumna,
+                            _nombreProfesional: nombreColumna,
+                        },
+                        draft: {
+                            ...prev.draft,
+                            start,
+                            end,
+                            profesional: nombreColumna || "Sin box",
+                        },
+                    } : prev
+                ));
+                return;
+            }
+
+            abrirCreacionEnColumna(rango.idColumna, nombreColumna, start, end);
             return;
         }
 
@@ -1095,7 +1206,6 @@ export function VistaPanoramicaDiaria({
     // siempre llega; el clic directo abre un slot de 15 minutos como la semanal.
     function clicRespaldoFondo(columna, event) {
         if (Date.now() - finArrastreRef.current < 400) return;
-        if (!onAgendar) return;
         const idColumna = columna?.id && columna.id !== "sin-profesional" ? columna.id : "";
         if (!idColumna) return;
         const crudo = minutosDeCursor(idColumna, event.clientY);
@@ -1106,9 +1216,10 @@ export function VistaPanoramicaDiaria({
             toastDeRangoInvalido(inicioMin);
             return;
         }
-        cerrarSeleccion();
-        onDescartarSeleccionTemporal?.();
-        onAgendar(idColumna, String(columna.nombre ?? "").trim(), fechaDeMinutos(inicioMin), fechaDeMinutos(finMin));
+        const start = fechaDeMinutos(inicioMin);
+        const end = fechaDeMinutos(finMin);
+        const nombreColumna = String(columna.nombre ?? "").trim();
+        abrirCreacionEnColumna(idColumna, nombreColumna, start, end);
     }
 
     // Choque contra las citas/bloqueos del PROFESIONAL de la cita abierta (o de
@@ -1154,7 +1265,8 @@ export function VistaPanoramicaDiaria({
             return;
         }
 
-        if (hayChoque(nuevoInicio, nuevoFin)) {
+        const idColumna = normalizarId(seleccion.cita?.id_profesional);
+        if (hayChoque(nuevoInicio, nuevoFin, idColumna, seleccion.draft?.id_reserva)) {
             toast.error("Esta hora tiene un bloqueo u hora preexistente.");
             return;
         }
@@ -1181,7 +1293,8 @@ export function VistaPanoramicaDiaria({
             return;
         }
 
-        if (hayChoque(nuevoInicio, nuevoFin)) {
+        const idColumna = normalizarId(seleccion.cita?.id_profesional);
+        if (hayChoque(nuevoInicio, nuevoFin, idColumna, seleccion.draft?.id_reserva)) {
             toast.error("Esta hora tiene un bloqueo u hora preexistente.");
             return;
         }
@@ -1413,7 +1526,25 @@ export function VistaPanoramicaDiaria({
                                     </span>
                                 ))}
                             </div>
-                            {datosPorDia.columnas.map((columna) => (
+                            {datosPorDia.columnas.map((columna) => {
+                                const borradorCreacion = (() => {
+                                    if (seleccion?.modo !== "create") return null;
+                                    if (normalizarId(seleccion.cita?.id_profesional) !== columna.id) return null;
+                                    const { start, end } = seleccion.draft ?? {};
+                                    if (!start || !end) return null;
+                                    const inicioMin = start.getHours() * 60 + start.getMinutes();
+                                    const finMin = end.getHours() * 60 + end.getMinutes();
+                                    const esBloqueo = Boolean(seleccion.form?.motivoBloqueo?.trim());
+                                    return {
+                                        start,
+                                        end,
+                                        inicioMin,
+                                        finMin,
+                                        esBloqueo,
+                                        titulo: esBloqueo ? "Bloquear horario" : "Nuevo agendamiento",
+                                    };
+                                })();
+                                return (
                                 <CuerpoProfesional
                                     key={columna.id}
                                     columna={columna}
@@ -1434,10 +1565,12 @@ export function VistaPanoramicaDiaria({
                                             ? vistaPreviaArrastre
                                             : null
                                     }
+                                    borradorCreacion={borradorCreacion}
                                     registrarColumnaRef={registrarColumnaRef}
                                     finArrastreRef={finArrastreRef}
                                 />
-                            ))}
+                                );
+                            })}
                         </div>
                     </div>
                 </div>
@@ -1449,7 +1582,7 @@ export function VistaPanoramicaDiaria({
                 (misma regla que la grilla: lib/tarifasBox.js). */}
             {seleccion && (
                 <AppointmentDrawer
-                    reserva={{
+                    reserva={seleccion.modo === "edit" ? {
                         id_reserva: seleccion.draft.id_reserva,
                         nombrePaciente: seleccion.form.nombrePaciente,
                         apellidoPaciente: seleccion.form.apellidoPaciente,
@@ -1457,12 +1590,14 @@ export function VistaPanoramicaDiaria({
                         telefono: seleccion.form.telefono,
                         email: seleccion.form.email,
                         estadoReserva: seleccion.draft.estadoReserva,
-                    }}
+                    } : null}
                     start={seleccion.draft.start}
                     end={seleccion.draft.end}
                     mode={seleccion.modo}
                     onClose={cerrarSeleccion}
-                    onActualizar={confirmarActualizacion}
+                    onConfirmar={seleccion.modo === "create" ? confirmarCreacion : undefined}
+                    onBloquear={seleccion.modo === "create" ? bloquearHorarioSeleccionado : undefined}
+                    onActualizar={seleccion.modo === "edit" ? confirmarActualizacion : undefined}
                     onCambiarEstado={cambiarEstado}
                     onEliminar={eliminarSeleccion}
                     onVerFichaClinica={onVerFichaClinica}

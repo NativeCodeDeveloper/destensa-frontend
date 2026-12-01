@@ -524,7 +524,7 @@ function CalendarioContent() {
             })
 
             if (!res.ok) {
-                return toast.error('Error al cargar los profesionales, por favor intente nuevamente.');
+                return toast.error('Error al cargar las agendas, por favor intente nuevamente.');
 
             } else {
                 const respustaBackend = await res.json();
@@ -541,11 +541,11 @@ function CalendarioContent() {
                             : normalizarIdProfesional(respustaBackend[0].id_profesional)
                     );
                 } else {
-                    return toast.error('No hay profesionales o servicios ingresados en el sistema');
+                    return toast.error('No hay agendas o servicios ingresados en el sistema');
                 }
             }
         } catch (error) {
-            return toast.error('Error al cargar los profesionales, por favor intente nuevamente.');
+            return toast.error('Error al cargar las agendas, por favor intente nuevamente.');
         }
     }
 
@@ -881,7 +881,7 @@ function CalendarioContent() {
         return event?.title || "";
     }
 
-    function obtenerNombreProfesionalPorId(profesionalId = id_profesional, fallback = "Sin profesional") {
+    function obtenerNombreProfesionalPorId(profesionalId = id_profesional, fallback = "Sin agenda") {
         const profesionalSeleccionado = normalizarIdProfesional(profesionalId);
         if (!profesionalSeleccionado) return fallback;
 
@@ -893,7 +893,7 @@ function CalendarioContent() {
     }
 
     function obtenerNombreProfesionalSeleccionado(profesionalId = id_profesional) {
-        return obtenerNombreProfesionalPorId(profesionalId, "Sin profesional");
+        return obtenerNombreProfesionalPorId(profesionalId, "Sin agenda");
     }
 
     function obtenerNombreProfesionalParaEnvio(profesionalId = id_profesional) {
@@ -1154,7 +1154,7 @@ function CalendarioContent() {
         if (!id_profesional) {
             if (!selectionGuardRef.current.missingProfessional) {
                 selectionGuardRef.current.missingProfessional = true;
-                toast.error("Primero debes seleccionar un profesional.");
+                toast.error("Primero debes seleccionar una agenda.");
                 setTimeout(() => {
                     selectionGuardRef.current.missingProfessional = false;
                 }, 1200);
@@ -1225,7 +1225,7 @@ function CalendarioContent() {
                 mode: "cors",
                 body: JSON.stringify({ id_profesional: idProf })
             });
-            if (!res.ok) return toast.error('No fue posible cargar las agendas del profesional');
+            if (!res.ok) return toast.error('No fue posible cargar la agenda seleccionada');
             const data = await res.json();
             return Array.isArray(data) ? data : [];
         } catch (err) {
@@ -1402,7 +1402,7 @@ function CalendarioContent() {
                 const nombreProfesional = opciones.nombreProfesional || obtenerNombreProfesionalParaEnvio(id_profesional);
 
                 if (!nombreProfesional) {
-                    toast.error("No fue posible identificar el profesional seleccionado. Vuelve a seleccionar la agenda.");
+                    toast.error("No fue posible identificar la agenda seleccionada.");
                     return false;
                 }
 
@@ -1694,17 +1694,20 @@ function CalendarioContent() {
     async function insertarBloqueoHorario(idProf, fechaInicio, horaInicio, fechaFinalizacion, horaFinalizacion, motivo) {
         try {
             if (!idProf) {
-                return toast.error("Debe seleccionar un profesional para bloquear un horario.");
+                toast.error("Debe seleccionar una agenda para bloquear un horario.");
+                return false;
             }
 
             if (!fechaInicio || !horaInicio || !fechaFinalizacion || !horaFinalizacion || !motivo.trim()) {
-                return toast.error("Debe indicar el rango y el motivo del bloqueo.");
+                toast.error("Debe indicar el rango y el motivo del bloqueo.");
+                return false;
             }
 
             const inicio = new Date(`${fechaInicio}T${horaInicio}`);
             const final = new Date(`${fechaFinalizacion}T${horaFinalizacion}`);
             if (!estaDentroHorarioAgenda(inicio, final)) {
-                return toast.error("Solo puedes bloquear horarios entre 08:00 y 23:00 horas.");
+                toast.error("Solo puedes bloquear horarios entre 08:00 y 23:00 horas.");
+                return false;
             }
 
             const res = await fetch(`${API}/bloqueoAgenda/InsertarBloqueo`, {
@@ -1722,25 +1725,82 @@ function CalendarioContent() {
             });
 
             if (!res.ok) {
-                return toast.error("Verifique que no haya una hora o bloqueo previo.");
+                toast.error("Verifique que no haya una hora o bloqueo previo.");
+                return false;
             }
 
             const respuestaBackend = await res.json();
             if (respuestaBackend.message === true) {
                 await refrescarCalendario();
                 limpiarSeleccionTemporal();
-                return toast.success("Se bloqueó el horario correctamente.");
+                toast.success("Se bloqueó el horario correctamente.");
+                return true;
             }
 
             if (respuestaBackend.message === "sindisponibilidad") {
-                return toast.error("Verifique que no haya una hora o bloqueo previo.");
+                toast.error("Verifique que no haya una hora o bloqueo previo.");
+                return false;
             }
 
-            return toast.error("Verifique que no haya una hora o bloqueo previo.");
+            toast.error("Verifique que no haya una hora o bloqueo previo.");
+            return false;
         } catch (error) {
             console.log(error);
-            return toast.error("Verifique que no haya una hora o bloqueo previo.");
+            toast.error("Verifique que no haya una hora o bloqueo previo.");
+            return false;
         }
+    }
+
+    async function confirmarCreacionDesdePanoramica({ idProfesional, nombreProfesional, draft, form }) {
+        if (!draft?.start || !draft?.end) return false;
+        const idDestino = String(idProfesional ?? "").trim();
+        if (!idDestino) {
+            toast.error("No fue posible identificar la agenda de la columna.");
+            return false;
+        }
+        const nombreDestino = String(nombreProfesional ?? draft.profesional ?? "").trim()
+            || obtenerNombreProfesionalParaEnvio(idDestino);
+        const created = await insertarNuevaReserva(
+            form.nombrePaciente,
+            form.apellidoPaciente,
+            form.rut,
+            form.telefono,
+            form.email,
+            formatearFechaLocal(draft.start),
+            draft.start.toTimeString().slice(0, 8),
+            formatearFechaLocal(draft.end),
+            draft.end.toTimeString().slice(0, 8),
+            idDestino,
+            form.prestacion ?? "",
+            form.modalidad ?? "presencial",
+            form.monto_reserva ?? "",
+            form.motivo_reserva ?? "",
+            form.prevision ?? "",
+            form.comentario ?? "",
+            form.tipo_documento,
+            {
+                nombreProfesional: nombreDestino,
+                omitirChequeoLocal: idDestino !== id_profesional,
+            }
+        );
+        return Boolean(created);
+    }
+
+    async function bloquearDesdePanoramica({ idProfesional, draft, motivo }) {
+        if (!draft?.start || !draft?.end) return false;
+        const idDestino = String(idProfesional ?? "").trim();
+        if (!idDestino) {
+            toast.error("No fue posible identificar la agenda de la columna.");
+            return false;
+        }
+        return insertarBloqueoHorario(
+            idDestino,
+            formatearFechaLocal(draft.start),
+            draft.start.toTimeString().slice(0, 8),
+            formatearFechaLocal(draft.end),
+            draft.end.toTimeString().slice(0, 8),
+            motivo
+        );
     }
 
     async function eliminarBloqueo(id_bloqueo) {
@@ -2018,7 +2078,7 @@ function CalendarioContent() {
             }
             const nombreProfesionalEnvio = String(nombreProfesional || "").trim() || obtenerNombreProfesionalParaEnvio(id_profesional);
             if (!nombreProfesionalEnvio) {
-                toast.error("No fue posible identificar el profesional seleccionado. Vuelve a seleccionar la agenda.");
+                toast.error("No fue posible identificar la agenda seleccionada.");
                 return false;
             }
             const correoNormalizado = normalizarCorreoOpcional(email);
@@ -2156,9 +2216,9 @@ function CalendarioContent() {
         // El destino real de la reserva: la columna de la panorámica si se abrió
         // desde ahí, o el profesional activo si el drawer salió de la grilla.
         const idProfesionalDestino = idProfesionalPopup || id_profesional;
-        // "Sin profesional" es el relleno del mapa de nombres: no viaja al backend;
+        // "Sin agenda" es el relleno del mapa de nombres: no viaja al backend;
         // se resuelve contra la lista (y si tampoco está, el guardado avisa).
-        const nombreProfesionalDestino = selectionDraft.profesional && selectionDraft.profesional !== "Sin profesional"
+        const nombreProfesionalDestino = selectionDraft.profesional && selectionDraft.profesional !== "Sin agenda"
             ? selectionDraft.profesional
             : obtenerNombreProfesionalParaEnvio(idProfesionalDestino);
         const created = await insertarNuevaReserva(
@@ -2722,11 +2782,8 @@ function CalendarioContent() {
                             horaMinima={HORA_MINIMA_AGENDA}
                             horaMaxima={HORA_MAXIMA_AGENDA}
                             onDescartarSeleccionTemporal={limpiarSeleccionTemporal}
-                            // Clic o arrastre sobre un hueco de una columna: abre el
-                            // drawer de creación para el profesional de ESA columna.
-                            onAgendar={(idProfesional, nombreProfesional, start, end) => (
-                                abrirPopupSeleccion({ start, end }, { id: idProfesional, nombre: nombreProfesional })
-                            )}
+                            onConfirmarCreacion={confirmarCreacionDesdePanoramica}
+                            onBloquearCreacion={bloquearDesdePanoramica}
                             // Soltar una cita arrastrada en otra columna/horario.
                             onMoverReserva={moverReservaDesdePanoramica}
                         />
@@ -2970,7 +3027,7 @@ function CalendarioContent() {
                     {mostrarListaBloqueos && (
                         <div className="p-4">
                             {dataBloqueos.length === 0 ? (
-                                <p className="py-6 text-center text-[13px] text-slate-400">No hay bloqueos registrados para este profesional.</p>
+                                <p className="py-6 text-center text-[13px] text-slate-400">No hay bloqueos registrados para esta agenda.</p>
                             ) : (
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-sm">
@@ -3033,7 +3090,7 @@ function CalendarioContent() {
                             {/* Body */}
                             <div className="space-y-4 p-6">
                                 <div className="space-y-1.5">
-                                    <label className="text-[12px] font-medium text-slate-400 ml-1">Profesional</label>
+                                    <label className="text-[12px] font-medium text-slate-400 ml-1">Agenda</label>
                                     <div className="rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-[13px] font-semibold text-slate-700">
                                         {nombreProfesionalModal || obtenerNombreProfesionalSeleccionado()}
                                     </div>
@@ -3082,7 +3139,7 @@ function CalendarioContent() {
                 )}
 
                 {/* ═══ DRAWER PREMIUM (reemplaza al popup flotante) ═══ */}
-                {selectionDraft && (
+                {selectionDraft && currentView !== "panoramica" && (
                     <AppointmentDrawer
                         reserva={selectionDraft?.id_reserva ? {
                             id_reserva: selectionDraft.id_reserva,
