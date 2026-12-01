@@ -6,7 +6,8 @@
  * cortaba en 8 dígitos, así que quien partía con el 9 perdía el último número.
  *
  * Se aceptan también los formatos pegados desde otro lado (+56 9 1234 5678,
- * 56912345678): se descarta el 56 del país y quedan los 9 dígitos del móvil.
+ * 56912345678, 0912345678): se descarta el 56 del país o el 0 inicial y quedan
+ * los 9 dígitos del móvil. Misma regla que el backend (services/celularChile.js).
  */
 
 export const DIGITOS_CELULAR = 9;
@@ -15,6 +16,7 @@ export const DIGITOS_CELULAR = 9;
 export function limpiarCelular(valor) {
   let digitos = String(valor ?? "").replace(/\D/g, "");
   if (digitos.startsWith("56") && digitos.length > DIGITOS_CELULAR) digitos = digitos.slice(2);
+  if (digitos.startsWith("0")) digitos = digitos.slice(1);
   return digitos.slice(0, DIGITOS_CELULAR);
 }
 

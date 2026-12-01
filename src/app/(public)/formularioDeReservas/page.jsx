@@ -10,7 +10,8 @@ import { ArrowLeft, CalendarDays, Clock } from "lucide-react";
 import toast from "react-hot-toast";
 import { useReservaPublica } from "@/ContextosGlobales/ReservaPublicaContext";
 import { hoyCivil } from "@/lib/fechas";
-import { formatearRut, limpiarRut, rutValido } from "@/lib/rut";
+import { TIPOS_DOCUMENTO, esDocumentoExtranjero, formatearRut, limpiarPasaporte, limpiarRut, validarDocumento } from "@/lib/rut";
+import { celularParaBackend, errorCelular, formatearCelular } from "@/lib/paginaPublica/celular";
 import PasosReserva from "../_reserva/PasosReserva";
 import SinReservaEnCurso from "../_reserva/SinReservaEnCurso";
 import { confirmarReserva } from "../_reserva/api";
@@ -23,38 +24,67 @@ const MENSAJES_ERROR = {
     diaNoHabil: "Ese día no tiene atención. Vuelve al paso anterior y elige otra fecha.",
     fueraDeHorario: "La hora elegida está fuera del horario de atención.",
     tarifaNoEncontrada: "El tratamiento ya no está disponible. Elige otro.",
+    rutInvalido: "El RUT no es válido (revisa el dígito verificador).",
+    "documento-invalido": "El documento debe tener entre 5 y 20 letras o números.",
+    "tipo-documento-invalido": "Elige el tipo de documento.",
+    telefonoInvalido: "Ingresa un celular chileno de 9 dígitos que empiece con 9.",
     sinConexion: "No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.",
 };
 
-const CAMPOS = [
-    { nombre: "nombre", etiqueta: "Nombre", tipo: "text", placeholder: "Camila", autoComplete: "given-name" },
-    { nombre: "apellido", etiqueta: "Apellido", tipo: "text", placeholder: "Rojas", autoComplete: "family-name" },
-    {
-        nombre: "rut", etiqueta: "RUT", tipo: "text", placeholder: "12.345.678-5", ayuda: "Se valida el dígito verificador", ancho: true,
-        formatear: formatearRut,
-        validar: (valor) => (rutValido(valor) ? null : "El RUT no es válido (revisa el dígito verificador)."),
-    },
-    { nombre: "email", etiqueta: "Correo electrónico", tipo: "email", placeholder: "tu@correo.cl", autoComplete: "email", ayuda: "Opcional",opcional: true, ancho: true },
-    { nombre: "telefono", etiqueta: "Teléfono", tipo: "tel", placeholder: "+56 9 1234 5678", autoComplete: "tel", ancho: true },
-];
+// Campo del documento según el tipo. Chile usa RUT (módulo 11); quien no tiene RUT
+// reserva con pasaporte o DNI/cédula de su país (sin dígito verificador).
+const DOCUMENTOS = {
+    [TIPOS_DOCUMENTO.RUT]: { etiqueta: "RUT", placeholder: "12.345.678-5", ayuda: "Se valida el dígito verificador", formatear: formatearRut },
+    [TIPOS_DOCUMENTO.PASAPORTE]: { etiqueta: "N° de pasaporte", placeholder: "AB1234567", ayuda: "Letras y números, sin espacios ni guiones", formatear: limpiarPasaporte },
+    [TIPOS_DOCUMENTO.DNI]: { etiqueta: "N° de DNI o cédula", placeholder: "30123456", ayuda: "Letras y números, sin espacios ni guiones", formatear: limpiarPasaporte },
+};
 
-// El RUT viaja sin puntos ni guion, como lo espera el backend.
-function leerPaciente(formulario) {
-    const datos = new FormData(formulario);
-    const paciente = Object.fromEntries(CAMPOS.map(({ nombre }) => [nombre, String(datos.get(nombre) ?? "").trim()]));
-    return { ...paciente, rut: limpiarRut(paciente.rut) };
+function camposDelFormulario(tipoDocumento) {
+    return [
+        { nombre: "nombre", etiqueta: "Nombre", tipo: "text", placeholder: "Camila", autoComplete: "given-name" },
+        { nombre: "apellido", etiqueta: "Apellido", tipo: "text", placeholder: "Rojas", autoComplete: "family-name" },
+        {
+            nombre: "rut", tipo: "text", autoComplete: "off", ancho: true, ...DOCUMENTOS[tipoDocumento],
+            validar: (valor) => validarDocumento({ tipo: tipoDocumento, valor }) || null,
+        },
+        { nombre: "email", etiqueta: "Correo electrónico", tipo: "email", placeholder: "tu@correo.cl", autoComplete: "email", ayuda: "Opcional", opcional: true, ancho: true },
+        {
+            nombre: "telefono", etiqueta: "Celular", tipo: "tel", inputMode: "numeric", prefijo: "+56", placeholder: "9 1234 5678",
+            autoComplete: "tel-national", ayuda: "Te enviaremos el recordatorio a este número", ancho: true,
+            formatear: formatearCelular,
+            validar: (valor) => errorCelular(valor) || null,
+        },
+    ];
 }
 
-function validarPaciente(paciente) {
-    const faltante = CAMPOS.find((c) => !c.opcional && !paciente[c.nombre]);
+function leerFormulario(formulario, campos) {
+    const datos = new FormData(formulario);
+    return Object.fromEntries(campos.map(({ nombre }) => [nombre, String(datos.get(nombre) ?? "").trim()]));
+}
+
+function validarPaciente(valores, campos) {
+    const faltante = campos.find((c) => !c.opcional && !valores[c.nombre]);
     if (faltante) return `Completa el campo ${faltante.etiqueta.toLowerCase()}.`;
-    return CAMPOS.map((c) => c.validar?.(paciente[c.nombre])).find(Boolean) ?? null;
+    return campos.map((c) => c.validar?.(valores[c.nombre])).find(Boolean) ?? null;
+}
+
+// Lo que espera el backend: documento limpio con su tipo y celular "+569XXXXXXXX".
+// El backend vuelve a validar y normalizar: el front solo adelanta el aviso.
+function pacienteParaBackend(valores, tipoDocumento) {
+    return {
+        ...valores,
+        rut: esDocumentoExtranjero(tipoDocumento) ? limpiarPasaporte(valores.rut) : limpiarRut(valores.rut),
+        tipo_documento: tipoDocumento,
+        telefono: celularParaBackend(valores.telefono),
+    };
 }
 
 export default function FormularioDeReservas() {
     const router = useRouter();
     const { reserva, listo, guardarDatosPaciente, asignarAgenda } = useReservaPublica();
     const [enviando, setEnviando] = useState(false);
+    const [tipoDocumento, setTipoDocumento] = useState(TIPOS_DOCUMENTO.RUT);
+    const campos = camposDelFormulario(tipoDocumento);
     const yaConfirmada = Boolean(reserva.agendaAsignada);
 
     // Volver con "atrás" después de confirmar no debe permitir reenviar (duplicaría la reserva).
@@ -67,9 +97,10 @@ export default function FormularioDeReservas() {
 
     async function enviar(evento) {
         evento.preventDefault();
-        const paciente = leerPaciente(evento.currentTarget);
-        const error = validarPaciente(paciente);
+        const valores = leerFormulario(evento.currentTarget, campos);
+        const error = validarPaciente(valores, campos);
         if (error) return toast.error(error);
+        const paciente = pacienteParaBackend(valores, tipoDocumento);
 
         setEnviando(true);
         try {
@@ -107,9 +138,11 @@ export default function FormularioDeReservas() {
 
                 <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
                     <form onSubmit={enviar} noValidate className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                            {CAMPOS.map((campo) => (
-                                <Campo key={campo.nombre} {...campo} />
+                        <SelectorDocumento tipo={tipoDocumento} onCambiar={setTipoDocumento} />
+                        <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
+                            {campos.map((campo) => (
+                                // El campo del documento se reinicia al cambiar de tipo.
+                                <Campo key={campo.nombre === "rut" ? `rut-${tipoDocumento}` : campo.nombre} {...campo} />
                             ))}
                         </div>
                         <button
@@ -146,8 +179,47 @@ export default function FormularioDeReservas() {
     );
 }
 
+// RUT para quien tiene; si no, pasaporte o DNI/cédula de su país.
+function SelectorDocumento({ tipo, onCambiar }) {
+    const extranjero = esDocumentoExtranjero(tipo);
+    const opcion = (activo) => `rounded-lg px-3 py-2 text-sm font-medium transition ${
+        activo ? "bg-white text-marca shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:text-slate-800"
+    }`;
+    return (
+        <fieldset>
+            <legend className="mb-1.5 block text-sm font-medium text-slate-700">Documento de identidad</legend>
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+                <button type="button" aria-pressed={!extranjero} onClick={() => onCambiar(TIPOS_DOCUMENTO.RUT)} className={opcion(!extranjero)}>
+                    RUT
+                </button>
+                <button type="button" aria-pressed={extranjero} onClick={() => !extranjero && onCambiar(TIPOS_DOCUMENTO.PASAPORTE)} className={opcion(extranjero)}>
+                    Pasaporte u otro documento
+                </button>
+            </div>
+            {extranjero && (
+                <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Tipo de documento">
+                    {[[TIPOS_DOCUMENTO.PASAPORTE, "Pasaporte"], [TIPOS_DOCUMENTO.DNI, "DNI o cédula"]].map(([valor, texto]) => (
+                        <button
+                            key={valor}
+                            type="button"
+                            role="radio"
+                            aria-checked={tipo === valor}
+                            onClick={() => onCambiar(valor)}
+                            className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+                                tipo === valor ? "border-marca bg-marca-suave text-marca" : "border-slate-200 text-slate-600 hover:border-slate-300"
+                            }`}
+                        >
+                            {texto}
+                        </button>
+                    ))}
+                </div>
+            )}
+        </fieldset>
+    );
+}
+
 // Campos con `validar` muestran su error al salir del campo y lo limpian al corregir.
-function Campo({ nombre, etiqueta, tipo, placeholder, autoComplete, ayuda, opcional, ancho, formatear, validar }) {
+function Campo({ nombre, etiqueta, tipo, inputMode, prefijo, placeholder, autoComplete, ayuda, opcional, ancho, formatear, validar }) {
     const [error, setError] = useState(null);
 
     function alCambiar(evento) {
@@ -163,21 +235,31 @@ function Campo({ nombre, etiqueta, tipo, placeholder, autoComplete, ayuda, opcio
     return (
         <div className={`min-w-0 ${ancho ? "sm:col-span-2" : ""}`}>
             <label htmlFor={nombre} className="mb-1.5 block text-sm font-medium text-slate-700">{etiqueta}</label>
-            <input
-                id={nombre}
-                name={nombre}
-                type={tipo}
-                placeholder={placeholder}
-                autoComplete={autoComplete}
-                required={!opcional}
-                aria-invalid={Boolean(error)}
-                aria-describedby={`${nombre}-ayuda`}
-                onChange={alCambiar}
-                onBlur={alSalir}
-                className={`w-full rounded-xl border bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:ring-2 ${
-                    error ? "border-red-400 focus:border-red-500 focus:ring-red-500/15" : "border-slate-200 focus:border-marca focus:ring-marca/15"
-                }`}
-            />
+            <div className="relative">
+                {prefijo && (
+                    <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-sm font-medium text-slate-500" aria-hidden>
+                        {prefijo}
+                    </span>
+                )}
+                <input
+                    id={nombre}
+                    name={nombre}
+                    type={tipo}
+                    inputMode={inputMode}
+                    placeholder={placeholder}
+                    autoComplete={autoComplete}
+                    required={!opcional}
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={`${nombre}-ayuda`}
+                    onChange={alCambiar}
+                    onBlur={alSalir}
+                    className={`w-full rounded-xl border bg-white py-3 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:ring-2 ${
+                        prefijo ? "pl-14" : "pl-4"
+                    } ${
+                        error ? "border-red-400 focus:border-red-500 focus:ring-red-500/15" : "border-slate-200 focus:border-marca focus:ring-marca/15"
+                    }`}
+                />
+            </div>
             <p id={`${nombre}-ayuda`} className={`mt-1 text-xs ${error ? "text-red-600" : "text-slate-400"}`}>
                 {error ?? ayuda}
             </p>
