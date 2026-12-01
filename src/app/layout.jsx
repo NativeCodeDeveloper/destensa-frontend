@@ -3,37 +3,49 @@ import { AnimatedLayout } from "@/Componentes/AnimatedLayout";
 import AgendaProvider from "@/ContextosGlobales/AgendaContext";
 import OverlaySinConexion from "@/Componentes/OverlaySinConexion";
 import CargaGlobal from "@/Componentes/CargaGlobal";
-import { Geist, Geist_Mono, Inter, Outfit, Lora } from "next/font/google";
+import localFont from "next/font/local";
 import Script from "next/script";
 
-const geist = Geist({
-  subsets: ["latin"],
+// Versionadas con la aplicación: el build no depende de Google Fonts.
+const geist = localFont({
+  src: "./fonts/geist-latin-wght-normal.woff2",
   variable: "--font-geist",
-  weight: ["400", "500", "600", "700", "800"],
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  subsets: ["latin"],
+const geistMono = localFont({
+  src: "./fonts/geist-mono-latin-wght-normal.woff2",
   variable: "--font-geist-mono",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
 });
 
-const inter = Inter({
-  subsets: ["latin"],
+const inter = localFont({
+  src: "./fonts/inter-latin-wght-normal.woff2",
   variable: "--font-inter",
-  weight: ["400", "500", "600", "700", "800"],
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
 });
 
-const outfit = Outfit({
-  subsets: ["latin"],
+const outfit = localFont({
+  src: "./fonts/outfit-latin-wght-normal.woff2",
   variable: "--font-outfit",
-  weight: ["400", "500", "600", "700", "800", "900"],
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
 });
 
-const lora = Lora({
-  subsets: ["latin"],
+const lora = localFont({
+  src: [
+    { path: "./fonts/lora-latin-wght-normal.woff2", weight: "400 700", style: "normal" },
+    { path: "./fonts/lora-latin-wght-italic.woff2", weight: "400 700", style: "italic" },
+  ],
   variable: "--font-lora",
-  weight: ["400", "500", "600", "700"],
-  style: ["normal", "italic"],
+  display: "swap",
 });
 
 export const metadataBase = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://agendaclinica.cl");
