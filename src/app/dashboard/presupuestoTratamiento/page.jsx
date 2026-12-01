@@ -16,7 +16,7 @@ import ToasterClient from "@/Componentes/ToasterClient";
 import {toast} from "react-hot-toast";
 
 import jsPDF from "jspdf";
-import { dibujarBloqueFirma } from "@/lib/pdfFirma";
+import { contactoDelCentro, dibujarBloqueFirma } from "@/lib/pdfFirma";
 import autoTable from "jspdf-autotable";
 import {SelectDinamic} from "@/Componentes/SelectDinamic";
 import {InputTextDinamic} from "@/Componentes/InputTextDinamic";
@@ -357,6 +357,7 @@ export default function PresupuestoTratamiento() {
             rut: rutProfesionalManual.trim(),
             especialidad: profesionalLabel?.descripcionProfesional || profesionalLabel?.especialidad || "",
             empresa: empresaNombre,
+            contactoEmpresa: contactoDelCentro(datosEmpresa),
             leyenda: "Firma y Timbre Profesional",
             tamanoNombre: 6,
             tamanoDetalle: 6,

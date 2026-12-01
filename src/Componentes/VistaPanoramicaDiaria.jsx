@@ -35,6 +35,7 @@ import { reservaVisibleConFiltros } from "@/lib/estadosReserva";
 import { valorEditableReserva } from "@/lib/camposReserva";
 import { TIPOS_DOCUMENTO, esDocumentoExtranjero } from "@/lib/rut";
 import { hoyCivil, husoCortoZona } from "@/lib/fechas";
+import { tarifasDeBox } from "@/lib/tarifasBox";
 import { DoorOpen } from "lucide-react";
 import { format } from "date-fns";
 import { es as localeEs } from "date-fns/locale";
@@ -380,8 +381,8 @@ export function VistaPanoramicaDiaria({
     onVerFichaClinica,
     cargandoFichaClinica = false,
     listaPrestaciones = [],
-    listaTarifasProfesional = [],
-    idProfesionalTarifas = "",
+    // Catálogo completo de tarifas: el drawer muestra las de la categoría del box de la cita.
+    todasLasTarifas = [],
     horaMinima = 8,
     horaMaxima = 23,
     onDescartarSeleccionTemporal,
@@ -1444,8 +1445,8 @@ export function VistaPanoramicaDiaria({
             )}
 
             {/* Detalle de la cita — mismo drawer de la grilla del calendario.
-                Las tarifas solo se pasan si son del profesional de esta cita:
-                son por profesional y mezclarlas sugeriría montos equivocados. */}
+                Las tarifas son las de la categoría del box de esta cita
+                (misma regla que la grilla: lib/tarifasBox.js). */}
             {seleccion && (
                 <AppointmentDrawer
                     reserva={{
@@ -1468,11 +1469,7 @@ export function VistaPanoramicaDiaria({
                     cargandoFichaClinica={cargandoFichaClinica}
                     listaProfesionales={listaProfesionales}
                     listaPrestaciones={listaPrestaciones}
-                    listaTarifasProfesional={
-                        normalizarId(seleccion.cita.id_profesional) === normalizarId(idProfesionalTarifas)
-                            ? listaTarifasProfesional
-                            : []
-                    }
+                    listaTarifasProfesional={tarifasDeBox(todasLasTarifas, listaProfesionales, seleccion.cita.id_profesional)}
                     id_profesional={seleccion.cita.id_profesional}
                     selectionDraft={seleccion.draft}
                     popupForm={seleccion.form}

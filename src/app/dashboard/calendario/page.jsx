@@ -35,6 +35,7 @@ import { useTour } from "@/ContextosGlobales/TourContext";
 import { marcarReservaDeTour } from "@/lib/tourReserva";
 import { canAccessFichasClinicas, getDashboardRoleFromUser, agendaRestringidaDe } from "@/lib/dashboard-access";
 import { hoyCivil, husoCortoZona } from "@/lib/fechas";
+import { categoriaExigidaParaMover, tarifasDeBox } from "@/lib/tarifasBox";
 
 dayjs.locale("es");
 const localizer = dayjsLocalizer(dayjs);
@@ -559,19 +560,10 @@ function CalendarioContent() {
     // la categoria de la agenda destino (la columna clickeada en la panoramica, o
     // la agenda activa si el drawer salio de la grilla). Si el destino no tiene
     // categoria asignada, no se ofrecen tarifas y el drawer cae a motivo libre.
-    const listaTarifasProfesional = useMemo(() => {
-        const idDestino = normalizarIdProfesional(idProfesionalPopup || id_profesional);
-        if (!idDestino) return [];
-
-        const categoriaDestino = listaProfesionales.find(
-            (p) => normalizarIdProfesional(p.id_profesional) === idDestino
-        )?.idCategoriaAtencion;
-        if (!categoriaDestino) return [];
-
-        return todasLasTarifas.filter(
-            (tarifa) => String(tarifa.idCategoriaAtencion) === String(categoriaDestino)
-        );
-    }, [todasLasTarifas, listaProfesionales, idProfesionalPopup, id_profesional]);
+    const listaTarifasProfesional = useMemo(
+        () => tarifasDeBox(todasLasTarifas, listaProfesionales, idProfesionalPopup || id_profesional),
+        [todasLasTarifas, listaProfesionales, idProfesionalPopup, id_profesional]
+    );
 
 
 
@@ -1671,6 +1663,12 @@ function CalendarioContent() {
             toast("Esta reserva está en proceso de pago y no puede ser movida.", { icon: "🔒" });
             return;
         }
+        // Un box solo atiende su categoría: la cita no puede caer en un box de otra.
+        const categoriaExigida = categoriaExigidaParaMover(listaProfesionales, reserva.id_profesional, idProfesionalDestino);
+        if (categoriaExigida) {
+            toast.error(`Esta cita solo puede moverse a un box de ${categoriaExigida}.`);
+            return;
+        }
 
         await actualizarInformacionReserva(
             reserva.nombrePaciente,
@@ -2715,8 +2713,7 @@ function CalendarioContent() {
                             onVerFichaClinica={verFichaClinicaPaciente}
                             cargandoFichaClinica={abriendoFichaClinica}
                             listaPrestaciones={listaPrestaciones}
-                            listaTarifasProfesional={listaTarifasProfesional}
-                            idProfesionalTarifas={id_profesional}
+                            todasLasTarifas={todasLasTarifas}
                             horaMinima={HORA_MINIMA_AGENDA}
                             horaMaxima={HORA_MAXIMA_AGENDA}
                             onDescartarSeleccionTemporal={limpiarSeleccionTemporal}

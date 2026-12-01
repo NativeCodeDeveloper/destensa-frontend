@@ -12,7 +12,7 @@ import { claveFechaCivil, edadCivil, formatearFechaCivil, partesFechaCivil } fro
 import {toast} from "react-hot-toast";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { dibujarBloqueFirma, altoBloqueFirma } from "@/lib/pdfFirma";
+import { dibujarBloqueFirma, altoBloqueFirma, contactoDelCentro } from "@/lib/pdfFirma";
 import { separarNombreYRut, profesionalDeRegistro, datosProfesionalParaDocumento } from "@/lib/profesional";
 import { useProfesionales } from "@/hooks/useProfesionales";
 import ToasterClient from "@/Componentes/ToasterClient";
@@ -1096,6 +1096,7 @@ export default function Paciente() {
                 rut: rutFirmaEfectivo,
                 especialidad: especialidadFirma,
                 empresa: empresaNombre,
+                contactoEmpresa: contactoDelCentro(datosEmpresa),
                 anchoMax: anchoFirma,
             };
 

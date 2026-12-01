@@ -8,7 +8,7 @@ import { formatRut } from "@/lib/designTokens";
 import {useParams, useRouter} from "next/navigation";
 import {jsPDF} from "jspdf";
 import {autoTable} from "jspdf-autotable";
-import { dibujarBloqueFirma, altoBloqueFirma } from "@/lib/pdfFirma";
+import { dibujarBloqueFirma, altoBloqueFirma, contactoDelCentro } from "@/lib/pdfFirma";
 import EmisionDocumento from "@/Componentes/documentos/EmisionDocumento";
 import { FIRMA_HABILITADA } from "@/lib/firma/apiFirma";
 import { generarCotizacionPdf } from "@/lib/documentos/generadores/cotizacion";
@@ -1236,6 +1236,7 @@ export default function DetalleCotizacion() {
             rut: datosDelProfesional.rut,
             especialidad: datosDelProfesional.especialidad,
             empresa: nombreEmpresa,
+            contactoEmpresa: contactoDelCentro(datosEmpresa),
             anchoMax: sigW,
             salto: 4,
             tamanoNombre: 7,
@@ -1275,9 +1276,12 @@ export default function DetalleCotizacion() {
             });
         } else {
             documento.setFontSize(7);
-            documento.text("Firma y Timbre Profesional", margen + sigW / 2, finalY + 5, {align: "center"});
+            documento.text("Timbre y firma profesional", margen + sigW / 2, finalY + 5, {align: "center"});
             documento.setFontSize(6);
             documento.text(nombreEmpresa, margen + sigW / 2, finalY + 9, {align: "center"});
+            if (datosFirma.contactoEmpresa) {
+                documento.text(datosFirma.contactoEmpresa, margen + sigW / 2, finalY + 13, {align: "center", maxWidth: sigW});
+            }
         }
 
         documento.setFontSize(7);

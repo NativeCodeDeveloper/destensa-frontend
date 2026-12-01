@@ -30,7 +30,7 @@
 
 import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
-import { dibujarBloqueFirma, altoBloqueFirma } from "@/lib/pdfFirma";
+import { dibujarBloqueFirma, altoBloqueFirma, contactoDelCentro } from "@/lib/pdfFirma";
 import { ZONA_FIRMA, ZONA_PACIENTE, MODOS_FIRMA } from "./zonaFirma";
 
 export const PALETA = {
@@ -433,7 +433,9 @@ export function crearDocumento({ empresa = {}, tipoDocumento, folio = "", fechaE
         rut: profesional.rut,
         especialidad: profesional.especialidad,
         registroSis: profesional.registroSis,
-        // El nombre de la clínica ya va en el encabezado y el pie.
+        // Bajo "Timbre y firma profesional" van los datos del centro (pdfFirma.js).
+        empresa: nombreEmpresa,
+        contactoEmpresa: contactoDelCentro(empresa),
         anchoMax: anchoFirma,
         salto: compacto ? 3.6 : 4.2,
         tamanoNombre: compacto ? 8 : 8.8,

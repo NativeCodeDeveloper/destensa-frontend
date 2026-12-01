@@ -589,6 +589,15 @@ function SelectorHora({
   );
 }
 
+// "HH:MM" de un Date más N minutos, o null si se pasa al día siguiente (la cita
+// no puede cruzar la medianoche y actualizarHora() la rechazaría igual).
+function horaTerminoConDuracion(inicio, minutos) {
+  if (!(inicio instanceof Date) || Number.isNaN(inicio.getTime()) || !(minutos > 0)) return null;
+  const fin = new Date(inicio.getTime() + minutos * 60000);
+  if (fin.getDate() !== inicio.getDate()) return null;
+  return `${String(fin.getHours()).padStart(2, "0")}:${String(fin.getMinutes()).padStart(2, "0")}`;
+}
+
 // ─── Formulario crear / editar ────────────────────────────────────────────────
 function FormSection({
   mode,
@@ -923,6 +932,10 @@ function FormSection({
                     if (tarifa) {
                       onPopupFormChange("motivo_reserva", tarifa.nombreServicio);
                       onPopupFormChange("monto_reserva", tarifa.precio);
+                      // La duración la define el tratamiento: el término se ajusta al
+                      // inicio + duración (actualizarHora valida rango y horario).
+                      const termino = horaTerminoConDuracion(selectionDraft?.start, Number(tarifa.duracion_min));
+                      if (termino) actualizarHora?.("end", termino);
                     }
                   }}
                   className={selectClass}

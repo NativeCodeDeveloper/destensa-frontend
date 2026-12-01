@@ -6,7 +6,7 @@ import { claveFechaCivil } from "@/lib/fechas";
 import BotonVideoTutorial from "@/Componentes/VideoTutorial";
 import toast from "react-hot-toast";
 import jsPDF from "jspdf";
-import { dibujarBloqueFirma } from "@/lib/pdfFirma";
+import { LEYENDA_FIRMA, contactoDelCentro, dibujarBloqueFirma } from "@/lib/pdfFirma";
 import autoTable from "jspdf-autotable";
 import ToasterClient from "@/Componentes/ToasterClient";
 import ShadcnInput from "@/Componentes/shadcnInput2";
@@ -372,7 +372,7 @@ export default function ExamenDocumento() {
         doc.setFont("helvetica", "normal");
         doc.setFontSize(8);
         doc.setTextColor(90, 90, 90);
-        doc.text("Firma profesional", contentLeft, firmaY + 5);
+        doc.text(LEYENDA_FIRMA, contentLeft, firmaY + 5);
         doc.text("Recepción paciente", contentRight, firmaY + 5, {align: "right"});
 
         // Antes iba todo en una linea separada por puntos medios; con un nombre
@@ -387,6 +387,7 @@ export default function ExamenDocumento() {
             rut: rutProfesional.trim(),
             especialidad: especialidadProfesional || "",
             empresa: empresaNombre,
+            contactoEmpresa: contactoDelCentro(datosEmpresa),
             leyenda: "",   // la leyenda de este documento ya va sobre la raya
             tamanoNombre: 6.5,
             tamanoDetalle: 6.5,
