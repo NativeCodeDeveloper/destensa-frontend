@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth, useClerk, useSignIn } from "@clerk/nextjs";
+import { useAuth, useClerk } from "@clerk/nextjs";
+// Clerk v7 cambió useSignIn a una API nueva; la de signIn.create + setActive vive en /legacy.
+import { useSignIn } from "@clerk/nextjs/legacy";
 import { motion } from "framer-motion";
 import NeuralBg from "@/components/NeuralBg";
 import { PantallaCarga } from "@/components/ui/pantalla-anillos";
