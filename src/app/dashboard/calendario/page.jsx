@@ -782,7 +782,7 @@ function CalendarioContent() {
         const rutNormalizado = normalizarRut(reserva?.rut);
         if (!rutNormalizado || rutNormalizado === "RUTDESCONOCIDO") {
             toast.error("No se puede registrar un paciente sin RUT conocido.");
-            return false;
+            return { ok: false, mensaje: "No se puede registrar un paciente sin RUT conocido." };
         }
 
         try {
@@ -790,7 +790,7 @@ function CalendarioContent() {
             const existente = await buscarPacientePorRut(reserva.rut);
             if (existente?.id_paciente) {
                 toast.error("Ya existe un paciente registrado con este RUT.");
-                return false;
+                return { ok: false, mensaje: "Ya existe un paciente registrado con este RUT." };
             }
 
             await crearPacienteDesdeReserva({
@@ -798,11 +798,11 @@ function CalendarioContent() {
                 tipo_documento: datosFormulario?.tipo_documento ?? reserva?.tipo_documento,
             });
             toast.success("Paciente registrado correctamente con los datos de la reserva.");
-            return true;
+            return { ok: true };
         } catch (error) {
             console.log(error);
             toast.error("No se ha podido registrar al paciente con los datos de la reserva.");
-            return false;
+            return { ok: false };
         } finally {
             setRegistrandoPaciente(false);
         }

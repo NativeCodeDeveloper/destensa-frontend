@@ -682,26 +682,12 @@ function FormSection({
   const [pacienteCoincidente, setPacienteCoincidente] = useState(null);
   const [buscandoPaciente, setBuscandoPaciente] = useState(false);
   const [errorBusquedaPaciente, setErrorBusquedaPaciente] = useState("");
-  // Popup de confirmación para registrar al paciente con los datos de la reserva.
-  const [confirmarRegistro, setConfirmarRegistro] = useState(false);
   const esRutDesconocido = String(popupForm.rut ?? "")
     .replace(/\s/g, "")
     .toUpperCase() === "RUTDESCONOCIDO";
 
   // Pasaporte y DNI se buscan con letras y números (5 a 20); el RUT, con 8 o 9 caracteres.
   const esExtranjero = esDocumentoExtranjero(popupForm.tipo_documento);
-
-  // El registro de paciente exige documento válido: RUT con dígito verificador
-  // (8 o 9 caracteres) o pasaporte/DNI con número (5+). Con "RUT desconocido"
-  // no se puede registrar: no habría documento con qué crear la ficha.
-  const documentoRegistro = esExtranjero
-    ? limpiarPasaporte(popupForm.rut)
-    : String(popupForm.rut ?? "").replace(/[^0-9kK]/g, "").toUpperCase();
-  const registroHabilitado = !esRutDesconocido && (
-    esExtranjero
-      ? documentoRegistro.length >= 5
-      : documentoRegistro.length === 8 || documentoRegistro.length === 9
-  );
 
   useEffect(() => {
     const rutBusqueda = esExtranjero
@@ -1241,6 +1227,25 @@ export function AppointmentDrawer({
   const dashboardRole = getDashboardRoleFromUser(user);
   const canSeeFichasClinicas = isLoaded && canAccessFichasClinicas(dashboardRole);
 
+  // ── Registrar paciente con los datos de la reserva ──────────────────────
+  const [confirmarRegistro, setConfirmarRegistro] = useState(false);
+  // Mensaje mostrado dentro del popup cuando la creación no procede (RUT ya
+  // registrado). Lo llena el resultado del callback del calendario.
+  const [errorRegistro, setErrorRegistro] = useState("");
+  // Igual criterio que la búsqueda del formulario: RUT con dígito verificador
+  // (8 o 9 caracteres) o pasaporte/DNI con número (5+). Con "RUT desconocido"
+  // no se puede registrar: no habría documento con qué crear la ficha.
+  const esRutDesconocido = String(popupForm.rut ?? "").replace(/\s/g, "").toUpperCase() === "RUTDESCONOCIDO";
+  const esExtranjeroRegistro = esDocumentoExtranjero(popupForm.tipo_documento);
+  const documentoRegistro = esExtranjeroRegistro
+    ? limpiarPasaporte(popupForm.rut)
+    : String(popupForm.rut ?? "").replace(/[^0-9kK]/g, "").toUpperCase();
+  const registroHabilitado = !esRutDesconocido && (
+    esExtranjeroRegistro
+      ? documentoRegistro.length >= 5
+      : documentoRegistro.length === 8 || documentoRegistro.length === 9
+  );
+
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -1328,7 +1333,10 @@ export function AppointmentDrawer({
                 {onRegistrarPaciente && (
                   <button
                     type="button"
-                    onClick={() => setConfirmarRegistro(true)}
+                    onClick={() => {
+                      setErrorRegistro("");
+                      setConfirmarRegistro(true);
+                    }}
                     disabled={!registroHabilitado || registrandoPaciente || cargandoFichaClinica}
                     title={
                       esRutDesconocido
@@ -1479,14 +1487,10 @@ export function AppointmentDrawer({
             className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_24px_70px_rgba(15,23,42,0.25)]"
           >
             <h3 className="text-[15px] font-semibold text-slate-900">Registrar paciente</h3>
-            {pacienteCoincidente ? (
+            {errorRegistro ? (
               <>
                 <p className="mt-3 rounded-xl border border-red-100 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-600">
-                  Ya existe un paciente registrado con este RUT.
-                </p>
-                <p className="mt-2 text-[12px] leading-snug text-slate-500">
-                  {[pacienteCoincidente.nombre, pacienteCoincidente.apellido].filter(Boolean).join(" ")}
-                  {pacienteCoincidente.rut ? ` · ${pacienteCoincidente.rut}` : ""}
+                  {errorRegistro}
                 </p>
                 <div className="mt-4 flex justify-end">
                   <button
@@ -1524,8 +1528,11 @@ export function AppointmentDrawer({
                     type="button"
                     disabled={registrandoPaciente}
                     onClick={async () => {
-                      const creado = await onRegistrarPaciente?.(reserva, popupForm);
-                      if (creado) setConfirmarRegistro(false);
+                      // El calendario valida RUT y duplicados: devuelve
+                      // { ok } o { ok: false, mensaje } para mostrar acá.
+                      const resultado = await onRegistrarPaciente?.(reserva, popupForm);
+                      if (resultado?.ok) setConfirmarRegistro(false);
+                      else if (resultado?.mensaje) setErrorRegistro(resultado.mensaje);
                     }}
                     className="h-9 rounded-xl bg-[#16A34A] px-4 text-[13px] font-semibold text-white shadow-sm transition-all hover:bg-[#15803D] active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
                   >
