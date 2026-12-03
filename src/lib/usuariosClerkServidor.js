@@ -50,7 +50,9 @@ export function agendaValida(valor) {
 
 /**
  * Reglas de un perfil con su agenda y su interruptor:
- *  - Un profesional necesita agenda (define qué ve y con qué identidad firma).
+ *  - Un profesional puede quedar sin agenda ("Todas las agendas": ve todas;
+ *    agendaRestringidaDe devuelve vacío y ningún módulo lo restringe) o con
+ *    una agenda fija (ve solo esa y firma como ese profesional).
  *  - "También administra la clínica" solo existe para profesionales.
  *  - Los demás perfiles no guardan agenda ni interruptor.
  * @returns {{ error?: string, metadata?: object }}
@@ -59,8 +61,10 @@ export function metadataDePerfil({ perfil, idProfesionalAgenda, administraClinic
   const profesional = esPerfilProfesional(perfil);
   const agenda = String(idProfesionalAgenda || "").trim();
 
-  if (profesional && !agendaValida(agenda)) {
-    return { error: "Los perfiles profesionales necesitan una agenda asignada." };
+  // Agenda vacía = "Todas las agendas" (válido). Un valor presente debe ser
+  // numérico: un id corrupto no puede quedarse guardado.
+  if (agenda && !agendaValida(agenda)) {
+    return { error: "La agenda seleccionada no es válida." };
   }
 
   return {
