@@ -124,11 +124,13 @@ function SelectorPerfil({ value, onChange, disabled = false, incluirVacio = true
   );
 }
 
-function SelectorAgenda({ value, onChange, profesionales, disabled = false, requerida = false }) {
+function SelectorAgenda({ value, onChange, profesionales, disabled = false }) {
   return (
     <div className="relative">
+      {/* "" = sin agenda asignada: el profesional ve todas las agendas
+          (agendaRestringidaDe devuelve vacío y ningún módulo lo restringe). */}
       <select value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} className={`${campoClase} appearance-none pr-10`}>
-        <option value="">{requerida ? "Selecciona la agenda del profesional" : "Sin agenda asignada"}</option>
+        <option value="">Todas las agendas</option>
         {profesionales.map((p) => (
           <option key={p.id_profesional} value={String(p.id_profesional)}>{p.nombreProfesional}</option>
         ))}
@@ -359,9 +361,6 @@ export default function CrearUsuarioPage() {
     if (form.password !== form.confirmPassword) return setError("Las contraseñas no coinciden.");
     if (!form.tipoCuenta) return setError("Elige el tipo de cuenta.");
     if (!perfil) return setError(TIPO_POR_VALOR.get(form.tipoCuenta)?.grupo === "administracion" ? "Elige el tipo de centro." : "Elige la profesión.");
-    if (perfil.esProfesional && !form.idProfesionalAgenda) {
-      return setError("Asigna la agenda del profesional: define qué ve y con qué identidad firma.");
-    }
 
     setEnviando(true);
     try {
@@ -393,10 +392,12 @@ export default function CrearUsuarioPage() {
   const usuariosFiltrados = useMemo(() => {
     const termino = busqueda.trim().toLowerCase();
     return usuarios.filter((u) => {
-      const grupo = PERFIL_POR_VALOR.get(normalizeDashboardRole(u.perfil || u.role).replace("+admin", ""))?.grupo;
+      const perfilUsuario = PERFIL_POR_VALOR.get(normalizeDashboardRole(u.perfil || u.role).replace("+admin", ""));
+      const grupo = perfilUsuario?.grupo;
       if (filtroGrupo !== "todos" && grupo !== filtroGrupo) return false;
       if (!termino) return true;
-      return [u.nombre, u.nombreUsuario, getDashboardRoleLabel(u.perfil || u.role), nombreAgenda[u.idProfesionalAgenda]]
+      // Sin agenda asignada el profesional ve todas: se puede buscar por ese texto.
+      return [u.nombre, u.nombreUsuario, getDashboardRoleLabel(u.perfil || u.role), nombreAgenda[u.idProfesionalAgenda] || (perfilUsuario?.esProfesional ? "Todas las agendas" : "")]
         .filter(Boolean)
         .some((t) => String(t).toLowerCase().includes(termino));
     });
@@ -496,12 +497,11 @@ export default function CrearUsuarioPage() {
               ) : null}
 
               {perfil?.esProfesional ? (
-                <Campo etiqueta="Agenda del profesional" ayuda="Obligatoria: verá esta agenda y firmará como este profesional">
+                <Campo etiqueta="Agenda del profesional" ayuda="Con 'Todas las agendas' verá todas; si eliges una, verá solo esa y firmará como ese profesional">
                   <SelectorAgenda
                     value={form.idProfesionalAgenda}
                     onChange={(v) => actualizar("idProfesionalAgenda", v)}
                     profesionales={profesionales}
-                    requerida
                   />
                   {errorProfesionales ? <span className="mt-1 block text-[12px] text-[#C4291D]">{errorProfesionales}</span> : null}
                 </Campo>
@@ -683,7 +683,6 @@ function FilaUsuario({ usuario, profesionales, nombreAgenda, onActualizado, onEl
 
   async function guardarPerfil() {
     if (!perfil) return onError("Selecciona un perfil válido.");
-    if (perfil.esProfesional && !agenda) return onError("Asigna la agenda del profesional antes de guardar.");
     setAccion("perfil");
     try {
       const data = await patch(
@@ -748,9 +747,11 @@ function FilaUsuario({ usuario, profesionales, nombreAgenda, onActualizado, onEl
             {usuario.administraClinica && PERFIL_POR_VALOR.get(perfilActual)?.esProfesional ? (
               <span className="rounded-full bg-[#34C759]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#1E7B34]">Administra la clínica</span>
             ) : null}
-            {usuario.idProfesionalAgenda && PERFIL_POR_VALOR.get(perfilActual)?.esProfesional ? (
+            {PERFIL_POR_VALOR.get(perfilActual)?.esProfesional ? (
               <span className="rounded-full bg-[#F2F2F7] px-2.5 py-0.5 text-[11px] font-medium text-[#636366]">
-                Agenda: {nombreAgenda[usuario.idProfesionalAgenda] || `#${usuario.idProfesionalAgenda}`}
+                {usuario.idProfesionalAgenda
+                  ? `Agenda: ${nombreAgenda[usuario.idProfesionalAgenda] || `#${usuario.idProfesionalAgenda}`}`
+                  : "Agendas: todas"}
               </span>
             ) : null}
             {valorAntiguo ? (
@@ -787,7 +788,7 @@ function FilaUsuario({ usuario, profesionales, nombreAgenda, onActualizado, onEl
             </Campo>
             {perfil?.esProfesional ? (
               <Campo etiqueta="Agenda del profesional">
-                <SelectorAgenda value={agenda} onChange={setAgenda} profesionales={profesionales} disabled={Boolean(accion)} requerida />
+                <SelectorAgenda value={agenda} onChange={setAgenda} profesionales={profesionales} disabled={Boolean(accion)} />
               </Campo>
             ) : null}
           </div>
