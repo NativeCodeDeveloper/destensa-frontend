@@ -229,7 +229,6 @@ const DASHBOARD_NAV_SECTIONS = [
     items: [
       { label: "Listado de Pacientes", href: "/dashboard/listaPacientes", icon: "users" },
       { label: "Ficha Clínica", href: "/dashboard/FichaClinica", icon: "fileText" },
-      { label: "Periodontograma", href: "/dashboard/periodontogramaPaciente", icon: "fileText" },
     ],
   },
   {
@@ -247,8 +246,6 @@ const DASHBOARD_NAV_SECTIONS = [
     accordionLabel: "Documentos Clínicos",
     icon: "document",
     items: [
-      { label: "Receta Médica", href: "/dashboard/recetaRapida", icon: "fileText" },
-      { label: "Receta de Lentes", href: "/dashboard/recetaLentes", icon: "fileText" },
       { label: "Solicitar Exámenes", href: "/dashboard/examenDocumento", icon: "fileText" },
       // Bandeja de firma electrónica: visible cuando la firma está habilitada en esta instancia.
       ...(!FES_DESACTIVADA && (process.env.NEXT_PUBLIC_FIRMA_HABILITADA === "1" || process.env.NEXT_PUBLIC_FIRMA_MOCK === "1" || process.env.NODE_ENV !== "production")
@@ -295,19 +292,8 @@ const DASHBOARD_NAV_SECTIONS = [
       { label: "Consentimientos informados", href: "/dashboard/procedimientosConsentimiento", icon: "fileText" },
     ],
   },
-  {
-    id: "contenido",
-    title: "Contenido web",
-    accordionLabel: "Contenido web",
-    icon: "image",
-    items: [
-      { label: "Pasarela de Pago", href: "/dashboard/pasarelaPago", icon: "budget" },
-      { label: "Banners de Portada", href: "/dashboard/portadaEdit", icon: "monitor" },
-      { label: "Tratamientos Destacados", href: "/dashboard/publicacionesTituloDescripcion", icon: "image" },
-      { label: "Publicaciones Web", href: "/dashboard/publicaciones", icon: "layout" },
-      { label: "Testimonios", href: "/dashboard/testimonios", icon: "image" },
-    ],
-  },
+  // "Contenido web" (pasarela de pago, banners, publicaciones, testimonios) se
+  // retiró del menú para todos los perfiles; las páginas siguen existiendo por URL.
 ];
 
 

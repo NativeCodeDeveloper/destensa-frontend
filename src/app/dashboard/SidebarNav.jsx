@@ -268,9 +268,9 @@ function CapaFlotante({ anclaRef, children, separacion = 8 }) {
       if (!r) return;
 
       // El panel se ACOTA al alto de la ventana. Sin esto se dibujaba a la
-      // altura de su icono y punto: la ultima seccion ("Contenido web", 5
-      // items, ~207px) abierta en una pantalla baja se salia por abajo y sus
-      // ultimas opciones quedaban fuera de alcance. El margen deja un respiro
+      // altura de su icono y punto: una seccion larga (5 items, ~207px)
+      // abierta en una pantalla baja se salia por abajo y sus ultimas
+      // opciones quedaban fuera de alcance. El margen deja un respiro
       // contra los bordes.
       const margen = 8;
       const alto = capaRef.current?.offsetHeight ?? 0;
