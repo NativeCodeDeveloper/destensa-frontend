@@ -384,6 +384,22 @@ function CalendarioContent() {
         setTelefono(paciente?.telefono || "");
         setEmail(paciente?.email || "");
     }, [searchParams]);
+
+    // Paciente precargado desde "Agendar Cita", listo para sembrar en CUALQUIER
+    // formulario de creación que se abra — el drawer de la grilla lo copia al
+    // clickear un slot (abrirPopupSeleccion) y la panorámica lo recibe como prop
+    // para sus columnas. Vive en el estado de la página, así que sobrevive al
+    // cambio de vista (mes/semana/día/agenda/panorámica) y de agenda seleccionada;
+    // solo desaparece al guardar una reserva que lo reemplace o al limpiar
+    // explícitamente (guardar otro paciente, editar una cita existente, etc.).
+    const pacientePrecargado = useMemo(() => ({
+        nombre: nombrePaciente,
+        apellido: apellidoPaciente,
+        rut,
+        tipo_documento: tipoDocumento,
+        telefono,
+        email,
+    }), [nombrePaciente, apellidoPaciente, rut, tipoDocumento, telefono, email]);
     const [fechaInicio, setfechaInicio] = useState("");
     const [fechaFinalizacion, setfechaFinalizacion] = useState("");
     const [horaInicio, setHoraInicio] = useState("");
@@ -933,6 +949,19 @@ function CalendarioContent() {
 
     function obtenerNombreProfesionalParaEnvio(profesionalId = id_profesional) {
         return obtenerNombreProfesionalPorId(profesionalId, "");
+    }
+
+    // Cambio de agenda desde el selector. Si hay un borrador de creación abierto
+    // (drawer sobre la grilla), su destino real ya apunta a la agenda activa vía
+    // la prop id_profesional — acá se actualiza también su etiqueta "Lugar de
+    // atención", que si no quedaba mostrando la agenda de donde salió el clic.
+    function cambiarAgendaActiva(nuevoId) {
+        setId_profesional(nuevoId);
+        setSelectionDraft((prev) => (
+            prev && !prev.id_reserva
+                ? { ...prev, profesional: obtenerNombreProfesionalPorId(nuevoId, "Sin agenda") }
+                : prev
+        ));
     }
 
     function limpiarSeleccionTemporal() {
@@ -1818,6 +1847,18 @@ function CalendarioContent() {
                 omitirChequeoLocal: idDestino !== id_profesional,
             }
         );
+        if (created) {
+            // Igual que el camino de la grilla (confirmarAgendamientoDesdePopup):
+            // insertarNuevaReserva limpia estos campos al guardar, y acá se
+            // reponen para que el mismo paciente siga precargado en la próxima
+            // columna/horario que se abra — cambiar de agenda no borra sus datos.
+            setNombrePaciente(form.nombrePaciente ?? "");
+            setApellidoPaciente(form.apellidoPaciente ?? "");
+            setRut(form.rut ?? "");
+            setTipoDocumento(form.tipo_documento ?? TIPOS_DOCUMENTO.RUT);
+            setTelefono(form.telefono ?? "");
+            setEmail(form.email ?? "");
+        }
         return Boolean(created);
     }
 
@@ -2546,7 +2587,7 @@ function CalendarioContent() {
                             <div className="relative w-full sm:w-[280px] sm:flex-none">
                                 <SelectDinamic
                                     value={id_profesional}
-                                    onChange={(e) => setId_profesional(e.target.value)}
+                                    onChange={(e) => cambiarAgendaActiva(e.target.value)}
                                     options={listaProfesionales.map((p) => ({
                                         value: normalizarIdProfesional(p.id_profesional),
                                         label: p.nombreProfesional,
@@ -2823,6 +2864,9 @@ function CalendarioContent() {
                             onBloquearCreacion={bloquearDesdePanoramica}
                             // Soltar una cita arrastrada en otra columna/horario.
                             onMoverReserva={moverReservaDesdePanoramica}
+                            // Paciente venido de "Agendar Cita": la panorámica lo
+                            // siembra en cada formulario de creación que abra.
+                            pacientePrecargado={pacientePrecargado}
                         />
                     ) : (
                     <div

@@ -425,6 +425,12 @@ export function VistaPanoramicaDiaria({
     // id_profesionalDestino, nombreProfesionalDestino, start, end). Sin ella las
     // citas no se pueden mover desde la grilla.
     onMoverReserva,
+    // Paciente precargado desde "Agendar Cita" (lista de pacientes o ficha):
+    // { nombre, apellido, rut, tipo_documento, telefono, email }. Sembra estos
+    // datos en cada formulario de creación que se abra en la panorámica, igual
+    // que la grilla los siembra al hacer clic en un slot — así el dato sobrevive
+    // al cambio de vista (grilla ↔ panorámica) y al salto entre agendas/columnas.
+    pacientePrecargado = null,
 }) {
     const API = process.env.NEXT_PUBLIC_API_URL;
     const [reservas, setReservas] = useState([]);
@@ -703,14 +709,19 @@ export function VistaPanoramicaDiaria({
         setSeleccion(null);
     }
 
+    // El formulario de creación parte de los datos del paciente precargado
+    // ("Agendar Cita"), no en blanco: la grilla hace lo mismo al clickear un
+    // slot (abrirPopupSeleccion en calendario/page.jsx). Sin esto, llegar desde
+    // la lista de pacientes y cambiar a la panorámica abría el formulario vacío.
     function formularioCreacionVacio() {
+        const precarga = pacientePrecargado || {};
         return {
-            nombrePaciente: "",
-            apellidoPaciente: "",
-            rut: "",
-            tipo_documento: TIPOS_DOCUMENTO.RUT,
-            telefono: "",
-            email: "",
+            nombrePaciente: precarga.nombre || "",
+            apellidoPaciente: precarga.apellido || "",
+            rut: precarga.rut || "",
+            tipo_documento: precarga.tipo_documento || TIPOS_DOCUMENTO.RUT,
+            telefono: precarga.telefono || "",
+            email: precarga.email || "",
             motivoBloqueo: "",
             prestacion: "",
             modalidad: "presencial",
