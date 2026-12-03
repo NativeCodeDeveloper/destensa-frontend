@@ -573,38 +573,6 @@ export function VistaPanoramicaDiaria({
         }
     }, [cargando, claveDia, base, alturaTotal]);
 
-    // ── Scroll horizontal en la parte superior ───────────────────────────────
-    // La barra para moverse entre profesionales vive ARRIBA de la grilla: es una
-    // barra proxy delgada que se sincroniza en ambas direcciones con el scroll
-    // real del contenedor (el que tiene la grilla).
-    const proxyScrollRef = useRef(null);
-    // Eco pendiente: tras escribir el scrollLeft del otro elemento, su próximo
-    // evento scroll es nuestro propio eco y NO se devuelve (devolverlo mientras
-    // el usuario arrastra la barra nativa la tira hacia atrás: la "vibración").
-    const ecoScrollPendienteRef = useRef(null);
-
-    function alScrollProxy(event) {
-        const contenedor = contenedorScrollRef.current;
-        if (!contenedor) return;
-        ecoScrollPendienteRef.current = contenedor;
-        if (contenedor.scrollLeft !== event.currentTarget.scrollLeft) {
-            contenedor.scrollLeft = event.currentTarget.scrollLeft;
-        }
-    }
-
-    function alScrollContenedor(event) {
-        if (ecoScrollPendienteRef.current === contenedorScrollRef.current) {
-            ecoScrollPendienteRef.current = null; // eco propio: no rebotar al proxy
-            return;
-        }
-        const proxy = proxyScrollRef.current;
-        if (!proxy) return;
-        ecoScrollPendienteRef.current = proxy;
-        if (proxy.scrollLeft !== event.currentTarget.scrollLeft) {
-            proxy.scrollLeft = event.currentTarget.scrollLeft;
-        }
-    }
-
     // ── Derivados: columnas y eventos por columna ───────────────────────────
     const nombreProfesionalPorId = useMemo(() => {
         const mapa = new Map();
@@ -1398,40 +1366,33 @@ export function VistaPanoramicaDiaria({
                         inset 0 0 0 1px rgba(255, 255, 255, 0.35),
                         0 2px 10px -4px rgba(15, 23, 42, 0.16);
                 }
-                /* La barra horizontal vive arriba (proxy): la de abajo no se dibuja.
-                   height controla la barra horizontal y width la vertical de este
-                   contenedor; sin estilos de eje, Safari ignoraría height: 0. */
+                /* Scrollbar nativo y siempre visible: la horizontal (height) vive
+                   abajo de la grilla y la vertical (width) a la derecha. Estilizar
+                   el scrollbar lo vuelve clásico (no overlay), así no se esconde al
+                   dejar de mover el puntero. Los colores estándar cubren Firefox y
+                   los Chrome nuevos, que con ellos ignoran ::-webkit-scrollbar.
+                   Antes existía una barra proxy arriba sincronizada a mano con el
+                   scroll real: escribir scrollLeft en ambos sentidos peleaba con el
+                   gesto nativo del trackpad y la grilla vibraba. Sin proxy el
+                   scroll es 100% nativo: fluido y sin vibración. */
+                .pano-scroll {
+                    scrollbar-width: thin;
+                    scrollbar-color: #94a3b8 #f1f5f9;
+                }
                 .pano-scroll::-webkit-scrollbar {
                     width: 10px;
-                    height: 0;
+                    height: 12px;
                 }
                 .pano-scroll::-webkit-scrollbar-thumb {
                     background: #cbd5e1;
+                    border: 2px solid #f1f5f9;
                     border-radius: 9999px;
                 }
                 .pano-scroll::-webkit-scrollbar-thumb:hover {
                     background: #94a3b8;
                 }
                 .pano-scroll::-webkit-scrollbar-track {
-                    background: transparent;
-                }
-                /* Barra superior delgada: scrollbar propio de 6px con pulgar suave */
-                .pano-proxy {
-                    scrollbar-width: thin;
-                    scrollbar-color: #cbd5e1 transparent;
-                }
-                .pano-proxy::-webkit-scrollbar {
-                    height: 6px;
-                }
-                .pano-proxy::-webkit-scrollbar-thumb {
-                    background: #cbd5e1;
-                    border-radius: 9999px;
-                }
-                .pano-proxy::-webkit-scrollbar-thumb:hover {
-                    background: #94a3b8;
-                }
-                .pano-proxy::-webkit-scrollbar-track {
-                    background: transparent;
+                    background: #f1f5f9;
                 }
             `}</style>
             {/* Barra superior: día mostrado + totales del centro */}
@@ -1473,19 +1434,10 @@ export function VistaPanoramicaDiaria({
                 </div>
             ) : (
                 <>
-                    {/* Barra de desplazamiento horizontal, delgada y en la parte superior */}
-                    <div
-                        ref={proxyScrollRef}
-                        onScroll={alScrollProxy}
-                        className="pano-proxy overflow-x-auto overflow-y-hidden border-b border-slate-100"
-                        style={{ height: 8 }}
-                        aria-hidden="true"
-                    >
-                        <div style={{ width: ANCHO_GUTTER + datosPorDia.columnas.length * ANCHO_COLUMNA, height: 1 }} />
-                    </div>
+                    {/* Scroll nativo del contenedor: la barra horizontal estilizada
+                        (siempre visible) queda al fondo de la grilla. */}
                     <div
                         ref={contenedorScrollRef}
-                        onScroll={alScrollContenedor}
                         className="pano-scroll overflow-auto"
                         style={{ height: "calc(100vh - 330px)", minHeight: 520 }}
                     >
