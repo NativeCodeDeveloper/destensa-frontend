@@ -409,6 +409,10 @@ export function VistaPanoramicaDiaria({
     onEliminarReserva,
     onVerFichaClinica,
     cargandoFichaClinica = false,
+    // Registrar al paciente con los datos de la reserva (misma pieza que la
+    // grilla del calendario). Sin la prop el botón no se dibuja.
+    onRegistrarPaciente,
+    registrandoPaciente = false,
     listaPrestaciones = [],
     // Catálogo completo de tarifas: el drawer muestra las de la categoría del box de la cita.
     todasLasTarifas = [],
@@ -1554,6 +1558,8 @@ export function VistaPanoramicaDiaria({
                     onEliminar={eliminarSeleccion}
                     onVerFichaClinica={onVerFichaClinica}
                     cargandoFichaClinica={cargandoFichaClinica}
+                    onRegistrarPaciente={onRegistrarPaciente}
+                    registrandoPaciente={registrandoPaciente}
                     listaProfesionales={listaProfesionales}
                     listaPrestaciones={listaPrestaciones}
                     listaTarifasProfesional={tarifasDeBox(todasLasTarifas, listaProfesionales, seleccion.cita.id_profesional)}

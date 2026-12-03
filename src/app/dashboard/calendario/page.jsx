@@ -2812,6 +2812,8 @@ function CalendarioContent() {
                             onEliminarReserva={eliminadoReserva}
                             onVerFichaClinica={verFichaClinicaPaciente}
                             cargandoFichaClinica={abriendoFichaClinica}
+                            onRegistrarPaciente={registrarPacienteDesdeReserva}
+                            registrandoPaciente={registrandoPaciente}
                             listaPrestaciones={listaPrestaciones}
                             todasLasTarifas={todasLasTarifas}
                             horaMinima={HORA_MINIMA_AGENDA}
