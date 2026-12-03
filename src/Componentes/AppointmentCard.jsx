@@ -208,69 +208,85 @@ export function AppointmentCard({ event, currentView }) {
   }
 
   // ── Vista DÍA: layout horizontal — info izq, hora+badge der ───────────────
+  // Una cita de 30 min mide ~72px de alto: la información va en dos filas
+  // (paciente · servicio / comentario · agenda) aprovechando el ancho de la
+  // columna, en vez de apilar cuatro líneas que no caben y se montan.
   if (currentView === "day") {
+    const hayDetalle = comentario || profesional || modalidad === "online";
     return (
       <div
-        className="flex h-full w-full cursor-pointer overflow-hidden"
+        className="flex h-full w-full cursor-pointer items-stretch overflow-hidden"
         style={{
           borderLeft: `4px solid ${token.accent}`,
           background: token.bg,
           boxShadow: `inset 0 0 0 1px ${token.border}`,
         }}
       >
-        {/* Izquierda — nombre + servicio + doctor */}
-        <div className="flex flex-col justify-center flex-1 min-w-0 px-4 py-3 gap-0.5">
-          <span className="truncate text-[16px] font-extrabold leading-snug" style={{ color: token.text }}>
-            {nombreCompleto || event.title}
-          </span>
+        {/* Izquierda — paciente · servicio / comentario · agenda */}
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 px-3 py-2 sm:px-4">
+          <div className="flex min-w-0 shrink-0 items-baseline gap-2">
+            <span className="truncate text-[15px] font-extrabold leading-tight" style={{ color: token.text }}>
+              {nombreCompleto || event.title}
+            </span>
+            {prestacion && (
+              <span className="hidden min-w-0 truncate text-[12px] font-medium leading-tight sm:inline" style={{ color: token.text, opacity: 0.68 }}>
+                {prestacion}
+              </span>
+            )}
+          </div>
           {prestacion && (
-            <span className="truncate text-[12px] font-medium leading-tight" style={{ color: token.text, opacity: 0.68 }}>
+            <span className="shrink-0 truncate text-[11px] font-medium leading-tight sm:hidden" style={{ color: token.text, opacity: 0.68 }}>
               {prestacion}
             </span>
           )}
-          {comentario && (
-            <span
-              className="inline-flex items-center gap-1.5 truncate text-[11px] font-medium leading-tight"
-              style={{ color: token.text, opacity: 0.6 }}
-              title={comentario}
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                <path strokeLinecap="round" strokeLinejoin="round" d="M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-              </svg>
-              <span className="truncate">{comentario}</span>
-            </span>
-          )}
-          {profesional && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium leading-none mt-1 truncate" style={{ color: token.text, opacity: 0.55 }}>
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-              </svg>
-              <span className="truncate">{profesional}</span>
-            </span>
-          )}
-          {modalidad === "online" && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-sky-500 mt-0.5">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-              </svg>
-              Online
-            </span>
+          {hayDetalle && (
+            <div className="flex min-w-0 shrink-0 items-center gap-x-3 text-[11px] font-medium leading-tight" style={{ color: token.text }}>
+              {comentario && (
+                <span className="inline-flex min-w-0 items-center gap-1.5" style={{ opacity: 0.6 }} title={comentario}>
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                </svg>
+                  <span className="truncate">{comentario}</span>
+                </span>
+              )}
+              {profesional && (
+                <span className="inline-flex min-w-0 shrink-0 items-center gap-1" style={{ opacity: 0.55 }}>
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                  </svg>
+                  <span className="truncate">{profesional}</span>
+                </span>
+              )}
+              {modalidad === "online" && (
+                <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-sky-500">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                  </svg>
+                  Online
+                </span>
+              )}
+            </div>
           )}
         </div>
-        {/* Derecha — hora + estado */}
-        <div className="flex flex-col items-end justify-start px-4 py-3 gap-2 shrink-0" style={{ borderLeft: `1px solid ${token.accent}18` }}>
+        {/* Derecha — hora + estado: en fila desde sm, apilados en celular */}
+        <div
+          className="flex shrink-0 flex-col items-end justify-center gap-1.5 px-3 py-2 sm:flex-row sm:items-center sm:gap-3 sm:px-4"
+          style={{ borderLeft: `1px solid ${token.accent}18` }}
+        >
           <span className="text-[11px] font-bold tabular-nums whitespace-nowrap" style={{ color: token.accent }}>
             {horaInicio} – {horaFin}
           </span>
-          <span
-            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold whitespace-nowrap"
-            style={{ backgroundColor: `${token.accent}18`, color: token.text, border: `1px solid ${token.accent}35` }}
-          >
-            <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ backgroundColor: token.accent }} />
-            {token.label}
-          </span>
-          {pago && <StatusBadge estado={pago} size="xs" />}
+          <div className="flex items-center gap-1.5">
+            <span
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold whitespace-nowrap"
+              style={{ backgroundColor: `${token.accent}18`, color: token.text, border: `1px solid ${token.accent}35` }}
+            >
+              <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ backgroundColor: token.accent }} />
+              {token.label}
+            </span>
+            {pago && <StatusBadge estado={pago} size="xs" />}
+          </div>
         </div>
       </div>
     );

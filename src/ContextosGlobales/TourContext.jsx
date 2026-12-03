@@ -15,7 +15,7 @@ const PASOS_CON_CAMPO_OBLIGATORIO = new Set([
     "profesional-correo",
     "profesional-telefono",
     "profesional-rut",
-    "profesional-descripcion",
+    "profesional-categoria",
     "servicio-nombre",
     "servicio-descripcion",
     "tarifa-select-profesional",
@@ -27,7 +27,7 @@ const PASOS_FORMULARIO_PROFESIONAL = new Set([
     "profesional-correo",
     "profesional-telefono",
     "profesional-rut",
-    "profesional-descripcion",
+    "profesional-categoria",
     "profesional-guardar",
 ]);
 const SELECTORES_PASOS_FORMULARIO_PROFESIONAL = new Set(

@@ -1,7 +1,7 @@
 "use client";
 
 // Tutorial Guiado Profesionales — recorrido breve e ILUSTRATIVO del registro
-// y administración de agendas: primero señala el botón "Nuevo Profesional" y,
+// y administración de agendas: primero señala el botón "Registrar Agenda" y,
 // al presionar "Siguiente", abre el formulario por su cuenta para mostrar sus
 // campos, sin que el usuario complete nada ni guarde.
 //
@@ -89,7 +89,7 @@ export default function TutorialGuiadoProfesionales({
     const iniciarTour = useCallback(() => {
         if (driverRef.current?.isActive()) return;
 
-        // Al presionar "Siguiente" en el paso del botón "Nuevo Profesional":
+        // Al presionar "Siguiente" en el paso del botón "Registrar Agenda":
         // recién ahí se abre el formulario (primero se señala el botón, el
         // usuario avanza, y el clic programático dispara el flujo real de la
         // aplicación). Si ya estaba abierto —el usuario partió con el formulario

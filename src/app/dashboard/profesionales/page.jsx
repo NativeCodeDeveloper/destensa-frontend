@@ -92,13 +92,13 @@ export default function Profesionales() {
             });
 
             if (!res.ok) {
-                return toast.error('Error al cargar los profesionales, por favor intente nuevamente.');
+                return toast.error('Error al cargar los boxes, por favor intente nuevamente.');
             }
 
             const respuestaBackend = await res.json();
 
             if (!respuestaBackend) {
-                return toast.error('Error al cargar los profesionales, por favor intente nuevamente.');
+                return toast.error('Error al cargar los boxes, por favor intente nuevamente.');
             }
 
             const profesionales = Array.isArray(respuestaBackend) ? respuestaBackend : [];
@@ -106,7 +106,7 @@ export default function Profesionales() {
             setListaProfesionales(MODO_MOCK ? aplicarEstadoMock(profesionales) : profesionales);
             actualizarCantidadProfesionales(profesionales.length);
         } catch (error) {
-            return toast.error('Error al cargar los profesionales, por favor intente nuevamente.');
+            return toast.error('Error al cargar los boxes, por favor intente nuevamente.');
         } finally {
             setCargando(false);
         }
@@ -114,7 +114,7 @@ export default function Profesionales() {
 
     async function eliminarProfesional(id_profesional) {
         if (!id_profesional) {
-            return toast.error('Por favor seleccione un profesional para continuar con la eliminacion.');
+            return toast.error('Por favor seleccione un box para continuar con la eliminacion.');
         }
 
         setEliminandoId(id_profesional);
@@ -128,20 +128,20 @@ export default function Profesionales() {
             });
 
             if (!res.ok) {
-                return toast.error('Error al eliminar el profesional, por favor intente nuevamente.');
+                return toast.error('Error al eliminar el box, por favor intente nuevamente.');
             }
 
             const respuestaBackend = await res.json();
 
             if (respuestaBackend?.message !== true) {
-                return toast.error('Error al eliminar el profesional, por favor intente nuevamente.');
+                return toast.error('Error al eliminar el box, por favor intente nuevamente.');
             }
 
             toast.success('Profesional eliminado correctamente.');
             setConfirmandoId(null);
             await seleccionarTodosProfesionales();
         } catch (error) {
-            return toast.error('Error al eliminar el profesional, por favor intente nuevamente.');
+            return toast.error('Error al eliminar el box, por favor intente nuevamente.');
         } finally {
             setEliminandoId(null);
         }
@@ -185,7 +185,7 @@ export default function Profesionales() {
 
     async function seleccionarProfesional(id_profesional) {
         if (!id_profesional) {
-            toast.error("Debe seleccionar un profesional");
+            toast.error("Debe seleccionar un box");
             return null;
         }
 
@@ -234,10 +234,10 @@ export default function Profesionales() {
                         </h1>
                         <p className="mt-1 text-[13px] text-slate-500">
                             {cargando
-                                ? "Cargando equipo profesional..."
+                                ? "Cargando boxes..."
                                 : soloPropia
                                 ? "Tus datos profesionales, firma electrónica y registro de la Superintendencia"
-                                : `${listaProfesionales.length} ${listaProfesionales.length === 1 ? "profesional registrado" : "profesionales registrados"}`}
+                                : `${listaProfesionales.length} ${listaProfesionales.length === 1 ? "box registrado" : "boxes registrados"}`}
                         </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-3">
@@ -268,8 +268,8 @@ export default function Profesionales() {
                         value={busqueda}
                         onChange={(e) => setBusqueda(e.target.value)}
                         data-tour="profesional-buscador"
-                        placeholder="Buscar por nombre, especialidad, correo o RUT..."
-                        aria-label="Buscar profesional"
+                        placeholder="Buscar por nombre, correo o RUT..."
+                        aria-label="Buscar box"
                         className="h-11 w-full rounded-2xl border border-slate-200 bg-white pl-11 pr-4 text-[13px] text-slate-800 shadow-sm outline-none transition-all placeholder:text-slate-400 focus:border-slate-900"
                     />
                 </div>
@@ -285,8 +285,8 @@ export default function Profesionales() {
                     <div className="rounded-[24px] border border-dashed border-slate-200 bg-white px-6 py-16 text-center shadow-sm">
                         <p className="text-[13px] font-medium text-slate-500">
                             {busqueda
-                                ? "Ningún profesional coincide con la búsqueda."
-                                : "Aún no hay profesionales registrados."}
+                                ? "Ningún box coincide con la búsqueda."
+                                : "Aún no hay boxes registrados."}
                         </p>
                         {!busqueda && (
                             <button

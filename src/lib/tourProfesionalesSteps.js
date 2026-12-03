@@ -13,7 +13,7 @@
  *
  * selector: null    -> paso sin ancla (mensaje centrado): intro, advertencia
  *                      y cierre.
- * abrirModal: true  -> el paso apunta al botón "Nuevo Profesional": el
+ * abrirModal: true  -> el paso apunta al botón "Registrar Agenda": el
  *                      formulario NO se abre todavía; recién cuando el usuario
  *                      presiona "Siguiente" el tour lo abre por su cuenta (ver
  *                      TutorialGuiadoProfesionales).
@@ -23,7 +23,7 @@
  *                      encima.
  *
  * Las anclas del formulario (profesional-nombre, -correo, -telefono, -rut,
- * -descripcion, -guardar) existen en ProfesionalModal.jsx — las comparte con
+ * -categoria, -guardar) existen en ProfesionalModal.jsx — las comparte con
  * el tour principal — y no están en el DOM hasta que el modal se abre; por eso
  * el driver de este tour configura waitForElement. La ancla del listado
  * (profesional-lista) solo existe si hay al menos un profesional registrado.
@@ -33,14 +33,14 @@ export const TOUR_PROFESIONALES_STEPS = [
   {
     id: "profesionales-tour-intro",
     selector: null,
-    title: "Tutorial Guiado Profesionales",
-    description: "Bienvenido a la sección de profesionales. Este tutorial muestra, de manera <strong>ilustrativa</strong>, cómo registrar y administrar las agendas. <strong>No es necesario completar campos ni guardar nada</strong>: al finalizar el recorrido no se habrá creado nada. Presione \"Siguiente\" para comenzar.",
+    title: "Tutorial Guiado Boxes",
+    description: "Bienvenido a la sección de boxes. Este tutorial muestra, de manera <strong>ilustrativa</strong>, cómo registrar y administrar las agendas. <strong>No es necesario completar campos ni guardar nada</strong>: al finalizar el recorrido no se habrá creado nada. Presione \"Siguiente\" para comenzar.",
   },
   {
     id: "profesionales-tour-importante",
     selector: null,
     title: "Importante — Qué se crea acá",
-    description: "Esta sección crea <strong>agendas</strong>, no usuarios del sistema. <span class=\"mt-2 block text-xs font-bold text-emerald-600\">1. LO QUE SE CREA ACÁ SON LAS AGENDAS DE PROFESIONALES: CADA AGENDA ES LA UNIDAD QUE RECIBE LAS HORAS EN EL CALENDARIO.</span> <span class=\"mt-2 block text-xs font-bold text-emerald-600\">2. PARA SOLICITAR USUARIOS, SOLICÍTELOS A SU EJECUTIVO COMERCIAL.</span> <span class=\"mt-2 block\">Aunque lo habitual es trabajar con profesionales, puede registrar otro tipo de información —por ejemplo, <strong>box</strong> u <strong>horarios</strong>— o lo que mejor se acomode a su gestión: cada registro funciona como una agenda independiente.</span>",
+    description: "Esta sección crea <strong>agendas</strong>, no usuarios del sistema. <span class=\"mt-2 block text-xs font-bold text-emerald-600\">1. LO QUE SE CREA ACÁ SON LAS AGENDAS DE LOS BOXES: CADA AGENDA ES LA UNIDAD QUE RECIBE LAS HORAS EN EL CALENDARIO.</span> <span class=\"mt-2 block text-xs font-bold text-emerald-600\">2. PARA SOLICITAR USUARIOS, SOLICÍTELOS A SU EJECUTIVO COMERCIAL.</span> <span class=\"mt-2 block\">Cada <strong>box</strong> que registre funciona como una agenda independiente.</span>",
   },
   {
     id: "profesionales-tour-nuevo",
@@ -54,42 +54,42 @@ export const TOUR_PROFESIONALES_STEPS = [
     id: "profesionales-tour-nombre",
     selector: '[data-tour="profesional-nombre"]',
     title: "Nombre de la agenda",
-    description: "El <strong>nombre</strong> identifica la agenda y es el nombre visible al agendar — por ejemplo, \"Dr. Greg House\" o, si administra box, \"Box 1\".",
+    description: "El <strong>nombre</strong> identifica la agenda y es el nombre visible al agendar — por ejemplo, \"Box 1\".",
     side: "bottom",
   },
   {
     id: "profesionales-tour-correo",
     selector: '[data-tour="profesional-correo"]',
     title: "Correo",
-    description: "El <strong>correo</strong> recibe las notificaciones de nuevos agendamientos y los avisos de cambios en la agenda.",
+    description: "El <strong>correo del responsable de la agenda</strong> recibe las notificaciones de nuevos agendamientos y los avisos de cambios en la agenda.",
     side: "bottom",
   },
   {
     id: "profesionales-tour-telefono",
     selector: '[data-tour="profesional-telefono"]',
     title: "Teléfono",
-    description: "El <strong>teléfono</strong> es el dato de contacto del profesional dentro del sistema.",
+    description: "El <strong>teléfono</strong> es el dato de contacto del responsable de la agenda dentro del sistema.",
     side: "bottom",
   },
   {
     id: "profesionales-tour-rut",
     selector: '[data-tour="profesional-rut"]',
     title: "RUT",
-    description: "El <strong>RUT</strong> identifica al profesional y se utiliza en los documentos que firma, como fichas y presupuestos.",
+    description: "El <strong>RUT</strong> identifica a la persona responsable de la agenda.",
     side: "bottom",
   },
   {
-    id: "profesionales-tour-descripcion",
-    selector: '[data-tour="profesional-descripcion"]',
-    title: "Profesión / Especialidad",
-    description: "El <strong>rótulo</strong> de la agenda: \"Cirujano dentista\", \"Ortodoncista\", \"Matrona\". Aparece en los documentos y en el sitio público, así que tiene un tope de <strong>65 caracteres</strong> — es un cargo, no una reseña.",
+    id: "profesionales-tour-categoria",
+    selector: '[data-tour="profesional-categoria"]',
+    title: "Categoría de atención",
+    description: "La <strong>categoría de atención</strong> vincula el box con las tarifas de la misma categoría.",
     side: "bottom",
   },
   {
     id: "profesionales-tour-guardar",
     selector: '[data-tour="profesional-guardar"]',
     title: "Guardar la agenda",
-    description: "El botón <strong>\"Guardar\"</strong> crea la agenda. En este recorrido <strong>no lo presionaremos</strong>: al avanzar al siguiente paso, el formulario se cierra sin registrar nada.",
+    description: "El botón <strong>\"Registrar Agenda\"</strong> crea la agenda. En este recorrido <strong>no lo presionaremos</strong>: al avanzar al siguiente paso, el formulario se cierra sin registrar nada.",
     side: "top",
     cerrarModal: true,
   },
@@ -97,20 +97,20 @@ export const TOUR_PROFESIONALES_STEPS = [
     id: "profesionales-tour-buscador",
     selector: '[data-tour="profesional-buscador"]',
     title: "Buscador",
-    description: "El <strong>buscador</strong> permite encontrar las agendas por nombre, especialidad, correo o RUT.",
+    description: "El <strong>buscador</strong> permite encontrar los boxes por nombre, correo o RUT.",
     side: "bottom",
   },
   {
     id: "profesionales-tour-lista",
     selector: '[data-tour="profesional-lista"]',
     title: "Agendas registradas",
-    description: "Cada tarjeta es una agenda registrada, con sus datos de contacto y las acciones para <strong>editarla</strong> o <strong>eliminarla</strong>.",
+    description: "Cada tarjeta es un box registrado, con sus datos de contacto y las acciones para <strong>editarla</strong> o <strong>eliminarla</strong>.",
     side: "top",
   },
   {
     id: "profesionales-tour-final",
     selector: null,
     title: "Tutorial completado",
-    description: "Con esto usted sabe cómo registrar y administrar las agendas. Recuerde: acá se crean <strong>agendas, no usuarios</strong> — para solicitar usuarios, contacte a su ejecutivo comercial — y cada registro puede ser un profesional, un box, un horario o lo que mejor se acomode a su gestión. Puede repetir este tutorial cuando lo estime conveniente.",
+    description: "Con esto usted sabe cómo registrar y administrar las agendas. Recuerde: acá se crean <strong>agendas, no usuarios</strong> — para solicitar usuarios, contacte a su ejecutivo comercial — y cada box registrado funciona como una agenda independiente. Puede repetir este tutorial cuando lo estime conveniente.",
   },
 ];

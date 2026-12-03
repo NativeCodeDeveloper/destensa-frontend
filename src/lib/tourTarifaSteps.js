@@ -33,15 +33,15 @@ export const TOUR_TARIFA_STEPS = [
   {
     id: "tarifa-tour-profesional",
     selector: '[data-tour="tarifa-select-profesional"]',
-    title: "Seleccionar profesional",
-    description: "Primero se selecciona el <strong>profesional</strong> que imparte el servicio: las tarifas se definen <strong>por profesional</strong>, de modo que un mismo servicio puede tener valores distintos según quién lo realice.",
+    title: "Seleccionar categoría de atención",
+    description: "Primero se selecciona la <strong>categoría de atención</strong>: las tarifas se definen <strong>por categoría</strong> y aplican a todos los boxes de esa categoría, de modo que un mismo servicio puede tener valores distintos según la categoría.",
     side: "top",
   },
   {
     id: "tarifa-tour-servicio",
     selector: '[data-tour="tarifa-select-servicio"]',
     title: "Seleccionar servicio",
-    description: "Luego se elige el <strong>servicio</strong> al que se asignará la tarifa, a partir de los servicios creados para ese profesional. Las prestaciones se administran en <strong>\"Tratamientos Disponibles\"</strong>, desde el menú lateral.",
+    description: "Luego se elige el <strong>servicio</strong> al que se asignará la tarifa, a partir de los servicios creados. Las prestaciones se administran en <strong>\"Tratamientos Disponibles\"</strong>, desde el menú lateral.",
     side: "top",
   },
   {
@@ -62,7 +62,7 @@ export const TOUR_TARIFA_STEPS = [
     id: "tarifa-tour-listado",
     selector: '[data-tour="tarifa-listado"]',
     title: "Tarifas registradas",
-    description: "Las tarifas se listan con su <strong>profesional, servicio, duración y valor</strong>. El botón <strong>\"Seleccionar\"</strong> carga una tarifa en el formulario para editarla o eliminarla. Esta es la información que verán los pacientes al agendar.",
+    description: "Las tarifas se listan con su <strong>categoría de atención, servicio, duración y valor</strong>. El botón <strong>\"Seleccionar\"</strong> carga una tarifa en el formulario para editarla o eliminarla. Esta es la información que verán los pacientes al agendar.",
     side: "top",
   },
   {

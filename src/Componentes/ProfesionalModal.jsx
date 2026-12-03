@@ -21,7 +21,7 @@ const ESTADO_INICIAL = {
 };
 
 const ETIQUETAS = {
-  nombreProfesional: "Nombre del profesional",
+  nombreProfesional: "Nombre del box",
   correoContacto: "Correo electrónico",
   numeroTelefono: "Teléfono",
   rutProfesional: "RUT",
@@ -273,8 +273,8 @@ export default function ProfesionalModal({ abierto, profesional, onCerrar, onGua
         }
         toast.error(
           editando
-            ? "Error al actualizar el profesional, por favor intente nuevamente."
-            : "Error al insertar el profesional, por favor intente nuevamente."
+            ? "Error al actualizar el box, por favor intente nuevamente."
+            : "Error al insertar el box, por favor intente nuevamente."
         );
         return;
       }
@@ -287,14 +287,14 @@ export default function ProfesionalModal({ abierto, profesional, onCerrar, onGua
       if (!guardadoOk) {
         toast.error(
           editando
-            ? "Error al actualizar el profesional, por favor intente nuevamente."
-            : "Error al insertar el profesional, por favor intente nuevamente."
+            ? "Error al actualizar el box, por favor intente nuevamente."
+            : "Error al insertar el box, por favor intente nuevamente."
         );
         return;
       }
 
       toast.success(
-        editando ? "Profesional actualizado correctamente." : "Profesional registrado correctamente."
+        editando ? "Box actualizado correctamente." : "Box registrado correctamente."
       );
       await onGuardado?.();
       onCerrar();
@@ -352,12 +352,12 @@ export default function ProfesionalModal({ abierto, profesional, onCerrar, onGua
         <div className="flex-1 overflow-y-auto overscroll-contain px-6 py-4 sm:px-8">
           <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
             <div data-campo="nombreProfesional" data-tour="profesional-nombre" className="sm:col-span-2">
-              <Campo etiqueta="Nombre completo" error={errores.nombreProfesional} htmlFor="pr-nombre">
+              <Campo etiqueta="Nombre del box" error={errores.nombreProfesional} htmlFor="pr-nombre">
                 <ShadcnInput
                   id="pr-nombre"
                   ref={primerCampoRef}
                   value={datos.nombreProfesional}
-                  placeholder="Dr. María González"
+                  placeholder="Box 1"
                   onChange={(e) => actualizar("nombreProfesional", e.target.value)}
                   className={campoBase}
                 />
@@ -398,7 +398,7 @@ export default function ProfesionalModal({ abierto, profesional, onCerrar, onGua
             </div>
 
 
-            <div data-campo="idCategoriaAtencion" className="sm:col-span-2">
+            <div data-campo="idCategoriaAtencion" data-tour="profesional-categoria" className="sm:col-span-2">
               <Campo etiqueta="Categoría de atención" error={errores.idCategoriaAtencion}>
                 {/* Selector vinculado al endpoint categoriasAtencion/seleccionarTodos:
                     las categorías viven en la base (BOX, GYM, ...) y esta agenda queda
