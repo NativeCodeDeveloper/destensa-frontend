@@ -13,7 +13,8 @@ import {toast} from "react-hot-toast";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { dibujarBloqueFirma, altoBloqueFirma, contactoDelCentro } from "@/lib/pdfFirma";
-import { separarNombreYRut, profesionalDeRegistro, datosProfesionalParaDocumento } from "@/lib/profesional";
+import { separarNombreYRut, profesionalDeRegistro, datosProfesionalParaDocumento, profesionalPorId } from "@/lib/profesional";
+import { valorEditableReserva, MAX_CARACTERES_COMENTARIO_RESERVA } from "@/lib/camposReserva";
 import { useProfesionales } from "@/hooks/useProfesionales";
 import ToasterClient from "@/Componentes/ToasterClient";
 import formatearFecha from "@/FuncionesTranversales/funcionesTranversales.js"
@@ -268,6 +269,14 @@ export default function Paciente() {
     const pacienteReservasRef = useRef(null);
     // Filtro del historial por motivo (selector). "" = todos los motivos.
     const [filtroMotivoCita, setFiltroMotivoCita] = useState("");
+    // Edición del comentario de una cita, en línea sobre la tabla del historial:
+    // { id_reserva, valor }; null = ninguna en edición.
+    const [comentarioEditado, setComentarioEditado] = useState(null);
+    const [guardandoComentario, setGuardandoComentario] = useState(false);
+    const guardadoComentarioEnCurso = useRef(false);
+    // Escape debe revertir aunque el blur del input llegue después: la marca se
+    // revisa al guardar.
+    const cancelarComentarioRef = useRef(false);
 
     function toggleFichaExpandida(id_ficha) {
         setFichasExpandidas(prev => {
@@ -368,6 +377,84 @@ export default function Paciente() {
             if (pacienteReservasRef.current === idPacienteConsultado) setHistorialCitas([]);
         } finally {
             if (pacienteReservasRef.current === idPacienteConsultado) setCargandoHistorialCitas(false);
+        }
+    }
+
+    // ── Comentario de una cita: edición en línea ────────────────────────────
+    // Usa el mismo endpoint de actualización que la agenda, reenviando cada
+    // campo tal cual viene la reserva: solo cambia el comentario. Así editar
+    // el comentario desde acá no puede alterar día, hora, box ni nada más.
+    function empezarEdicionComentario(cita) {
+        cancelarComentarioRef.current = false;
+        setComentarioEditado({ id_reserva: cita.id_reserva, valor: valorEditableReserva(cita.comentario) });
+    }
+
+    function cancelarEdicionComentario() {
+        cancelarComentarioRef.current = true;
+        setComentarioEditado(null);
+    }
+
+    async function guardarComentario(cita) {
+        if (!comentarioEditado || cancelarComentarioRef.current || guardadoComentarioEnCurso.current) return;
+
+        const comentarioNuevo = String(comentarioEditado.valor ?? "").trim().slice(0, MAX_CARACTERES_COMENTARIO_RESERVA);
+        // Sin cambios reales: cerrar sin pedirle nada al servidor.
+        if (comentarioNuevo === valorEditableReserva(cita.comentario).trim()) {
+            setComentarioEditado(null);
+            return;
+        }
+
+        guardadoComentarioEnCurso.current = true;
+        setGuardandoComentario(true);
+        try {
+            const res = await fetch(`${API}/reservaPacientes/actualizarReservacion`, {
+                method: "POST",
+                headers: {
+                    Accept: "application/json",
+                    "Content-Type": "application/json"
+                },
+                mode: "cors",
+                body: JSON.stringify({
+                    nombrePaciente: cita.nombrePaciente ?? "",
+                    apellidoPaciente: cita.apellidoPaciente ?? "",
+                    nombreProfesional: String(cita.nombreProfesional || "").trim() || profesionalPorId(listaProfesionales, cita.id_profesional)?.nombreProfesional || "",
+                    rut: String(cita.rut ?? "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase(),
+                    tipo_documento: cita.tipo_documento,
+                    telefono: cita.telefono ?? "",
+                    email: cita.email ?? "",
+                    fechaInicio: String(cita.fechaInicio ?? "").slice(0, 10),
+                    horaInicio: cita.horaInicio ?? "",
+                    fechaFinalizacion: String(cita.fechaFinalizacion ?? "").slice(0, 10),
+                    horaFinalizacion: cita.horaFinalizacion || "00:00:00",
+                    monto_reserva: cita.monto_reserva ?? "",
+                    motivo_reserva: cita.motivo_reserva ?? "",
+                    estadoReserva: cita.estadoReserva ?? "reservada",
+                    id_profesional: cita.id_profesional,
+                    id_reserva: cita.id_reserva,
+                    prevision: valorEditableReserva(cita.prevision) || null,
+                    comentario: comentarioNuevo,
+                }),
+            });
+
+            const resultado = await res.json().catch(() => null);
+            if (!res.ok || resultado?.message !== true) {
+                toast.error("No se pudo actualizar el comentario. Intenta nuevamente.");
+                return;
+            }
+
+            // Actualizar la fila en el lugar: sin recargar la lista, el filtro
+            // por motivo y los conteos quedan tal como estaban.
+            setHistorialCitas((prev) => prev.map((c) => (
+                c.id_reserva === cita.id_reserva ? { ...c, comentario: comentarioNuevo } : c
+            )));
+            toast.success("Comentario actualizado");
+        } catch (error) {
+            console.log(error);
+            toast.error("Ha ocurrido un problema en el servidor");
+        } finally {
+            guardadoComentarioEnCurso.current = false;
+            setGuardandoComentario(false);
+            setComentarioEditado(null);
         }
     }
 
@@ -1664,10 +1751,42 @@ export default function Paciente() {
                                                         <TableRow key={cita.id_reserva}>
                                                             <TableCell className="truncate text-[13px] font-semibold text-slate-800">{formatearFecha(cita.fechaInicio)}</TableCell>
                                                             <TableCell className="truncate text-[13px] text-slate-600">{String(cita.horaInicio || "").slice(0, 5) || "—"}</TableCell>
-                                                            {/* La reserva puede no llevar comentario: en ese
-                                                                caso se dice explícitamente "Sin comentario". */}
-                                                            <TableCell className="truncate text-[13px] text-slate-600" title={cita.comentario || ""}>
-                                                                {String(cita.comentario ?? "").trim() || "Sin comentario"}
+                                                            {/* Comentario editable en línea: clic lo vuelve
+                                                                input; Enter o clic fuera guarda, Escape
+                                                                revierte. La reserva puede no llevar
+                                                                comentario: se dice "Sin comentario". */}
+                                                            <TableCell className="text-[13px]">
+                                                                {comentarioEditado?.id_reserva === cita.id_reserva ? (
+                                                                    <input
+                                                                        type="text"
+                                                                        autoFocus
+                                                                        value={comentarioEditado.valor}
+                                                                        maxLength={MAX_CARACTERES_COMENTARIO_RESERVA}
+                                                                        disabled={guardandoComentario}
+                                                                        onChange={(e) => setComentarioEditado((prev) => (prev ? { ...prev, valor: e.target.value } : prev))}
+                                                                        onBlur={() => guardarComentario(cita)}
+                                                                        onKeyDown={(e) => {
+                                                                            if (e.key === "Enter") e.currentTarget.blur(); // blur = guardar
+                                                                            if (e.key === "Escape") cancelarEdicionComentario();
+                                                                        }}
+                                                                        placeholder="Comentario de la cita…"
+                                                                        className="h-8 w-full min-w-[140px] rounded-lg border border-[#007AFF]/40 bg-white px-2 text-[13px] text-slate-800 outline-none transition focus:border-[#007AFF] focus:ring-2 focus:ring-[#007AFF]/15 disabled:cursor-wait disabled:opacity-60"
+                                                                    />
+                                                                ) : (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => empezarEdicionComentario(cita)}
+                                                                        title="Editar comentario"
+                                                                        className="flex w-full items-center gap-1.5 rounded-lg px-1.5 py-0.5 text-left text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                                                                    >
+                                                                        <span className="min-w-0 flex-1 truncate">
+                                                                            {valorEditableReserva(cita.comentario) || "Sin comentario"}
+                                                                        </span>
+                                                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487a2.1 2.1 0 113 2.97L8.33 18.99l-4.33 1.36 1.36-4.33L16.862 4.487z" />
+                                                                        </svg>
+                                                                    </button>
+                                                                )}
                                                             </TableCell>
                                                             <TableCell className="truncate text-[13px] text-slate-600" title={motivoDeCita(cita)}>
                                                                 {motivoDeCita(cita) || "—"}
