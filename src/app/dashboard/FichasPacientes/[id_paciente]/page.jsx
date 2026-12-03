@@ -147,6 +147,12 @@ function sanitizarNombreArchivo(valor) {
         .replace(/^_+|_+$/g, "");
 }
 
+// Motivo mostrado de una reserva del historial: el motivo escrito o, si no
+// hay, el nombre de la prestaci\u00f3n agendada.
+function motivoDeCita(cita) {
+    return (cita?.motivo_reserva || cita?.nombre_prestacion || "").trim();
+}
+
 export default function Paciente() {
 
     const {id_paciente} = useParams();
@@ -260,6 +266,8 @@ export default function Paciente() {
     const [historialCitas, setHistorialCitas] = useState([]);
     const [cargandoHistorialCitas, setCargandoHistorialCitas] = useState(false);
     const pacienteReservasRef = useRef(null);
+    // Filtro del historial por motivo (selector). "" = todos los motivos.
+    const [filtroMotivoCita, setFiltroMotivoCita] = useState("");
 
     function toggleFichaExpandida(id_ficha) {
         setFichasExpandidas(prev => {
@@ -643,6 +651,9 @@ export default function Paciente() {
         setMedicamentosUsados(paciente.medicamentosUsados || "");
         setHabitos(paciente.habitos || "");
         setComentariosAdicionales(paciente.comentariosAdicionales || "");
+        // El motivo filtrado es del paciente mostrado: al cambiar de carpeta se limpia,
+        // para no arrastrar un filtro que quizás no exista en el siguiente paciente.
+        setFiltroMotivoCita("");
         cargarUltimaAtencion(paciente.rut, id_paciente);
         cargarHistorialCitas(paciente.rut, id_paciente);
     }, [detallePaciente]);
@@ -715,6 +726,22 @@ export default function Paciente() {
 
         return grupos;
     }, [listaFichasOrdenada]);
+
+    // Motivos distintos que aparecen en el historial de citas del paciente:
+    // alimentan el selector de filtro, orden alfabético para escanearlos.
+    const motivosCitas = useMemo(() => (
+        [...new Set(historialCitas.map(motivoDeCita).filter(Boolean))]
+            .sort((a, b) => a.localeCompare(b, "es"))
+    ), [historialCitas]);
+
+    // El filtro se aplica sobre la lista ya cargada, no contra el backend
+    // (mismo criterio que el filtro por fecha de las fichas): no hace falta
+    // un endpoint nuevo y cuenta lo que realmente se está listando.
+    const citasFiltradas = useMemo(() => (
+        filtroMotivoCita
+            ? historialCitas.filter((cita) => motivoDeCita(cita) === filtroMotivoCita)
+            : historialCitas
+    ), [historialCitas, filtroMotivoCita]);
 
     useEffect(() => {
         if (listaFichasOrdenada.length === 0) return;
@@ -1579,12 +1606,14 @@ export default function Paciente() {
                                                 ? "Cargando..."
                                                 : historialCitas.length === 0
                                                     ? "Sin citas registradas"
+                                                    : filtroMotivoCita
+                                                    ? `${citasFiltradas.length} de ${historialCitas.length} citas`
                                                     : `${historialCitas.length} cita${historialCitas.length === 1 ? "" : "s"} en total`}
                                         </p>
                                     </div>
                                     {!cargandoHistorialCitas && historialCitas.length > 0 && (
                                         <span className="relative hidden shrink-0 items-center justify-center rounded-xl border border-[#007AFF]/10 bg-[#007AFF]/[0.06] px-3 py-1.5 text-[13px] font-bold text-[#007AFF] sm:flex">
-                                            {historialCitas.length}
+                                            {citasFiltradas.length}
                                         </span>
                                     )}
                                     <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 shadow-sm transition-all duration-300 group-open:rotate-180 group-open:border-slate-300 group-open:bg-slate-100 group-open:text-slate-900">
@@ -1599,30 +1628,49 @@ export default function Paciente() {
                                     ) : historialCitas.length === 0 ? (
                                         <p className="py-8 text-center text-[13px] text-slate-400">Este paciente aún no tiene citas registradas.</p>
                                     ) : (
+                                        <>
+                                        {/* Selector de motivo: solo se muestra si hay motivos
+                                            que filtrar. "" = todos. */}
+                                        {motivosCitas.length > 0 && (
+                                            <div className="mb-3 flex items-center justify-end gap-2">
+                                                <label htmlFor="filtro-motivo-citas" className="text-[12px] font-medium text-slate-500">Filtrar por motivo</label>
+                                                <select
+                                                    id="filtro-motivo-citas"
+                                                    value={filtroMotivoCita}
+                                                    onChange={(e) => setFiltroMotivoCita(e.target.value)}
+                                                    className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-[13px] text-slate-700 outline-none transition focus:border-[#007AFF] focus:ring-2 focus:ring-[#007AFF]/15"
+                                                >
+                                                    <option value="">Todos los motivos</option>
+                                                    {motivosCitas.map((motivo) => (
+                                                        <option key={motivo} value={motivo}>{motivo}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        )}
                                         <div className="overflow-x-auto rounded-xl border border-slate-100">
                                             <Table className="w-full table-fixed">
                                                 <TableHeader>
                                                     <TableRow className="bg-slate-50/60 hover:bg-slate-50/60">
                                                         <TableHead className="w-[14%] text-[12px] font-medium text-slate-500">Fecha</TableHead>
                                                         <TableHead className="w-[9%] text-[12px] font-medium text-slate-500">Hora</TableHead>
-                                                        {/* La reserva trae el box/lugar de la atención
-                                                            (nombreProfesional: "Box 2"…), no una persona. */}
-                                                        <TableHead className="w-[21%] text-[12px] font-medium text-slate-500">Lugar de atención</TableHead>
+                                                        <TableHead className="w-[21%] text-[12px] font-medium text-slate-500">Comentario</TableHead>
                                                         <TableHead className="w-[23%] text-[12px] font-medium text-slate-500">Motivo</TableHead>
                                                         <TableHead className="w-[13%] text-[12px] font-medium text-slate-500">Monto</TableHead>
                                                         <TableHead className="w-[20%] text-[12px] font-medium text-slate-500">Estado</TableHead>
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
-                                                    {historialCitas.map((cita) => (
+                                                    {citasFiltradas.map((cita) => (
                                                         <TableRow key={cita.id_reserva}>
                                                             <TableCell className="truncate text-[13px] font-semibold text-slate-800">{formatearFecha(cita.fechaInicio)}</TableCell>
                                                             <TableCell className="truncate text-[13px] text-slate-600">{String(cita.horaInicio || "").slice(0, 5) || "—"}</TableCell>
-                                                            <TableCell className="truncate text-[13px] text-slate-600" title={cita.nombreProfesional || ""}>
-                                                                {cita.nombreProfesional || "—"}
+                                                            {/* La reserva puede no llevar comentario: en ese
+                                                                caso se dice explícitamente "Sin comentario". */}
+                                                            <TableCell className="truncate text-[13px] text-slate-600" title={cita.comentario || ""}>
+                                                                {String(cita.comentario ?? "").trim() || "Sin comentario"}
                                                             </TableCell>
-                                                            <TableCell className="truncate text-[13px] text-slate-600" title={cita.motivo_reserva || cita.nombre_prestacion || ""}>
-                                                                {cita.motivo_reserva || cita.nombre_prestacion || "—"}
+                                                            <TableCell className="truncate text-[13px] text-slate-600" title={motivoDeCita(cita)}>
+                                                                {motivoDeCita(cita) || "—"}
                                                             </TableCell>
                                                             <TableCell className="truncate text-[13px] font-semibold text-slate-800">
                                                                 {cita.monto_reserva ? `$${Number(cita.monto_reserva).toLocaleString("es-CL")}` : "—"}
@@ -1641,6 +1689,7 @@ export default function Paciente() {
                                                 </TableBody>
                                             </Table>
                                         </div>
+                                        </>
                                     )}
                                 </div>
                             </details>
