@@ -7,8 +7,11 @@ const NOMBRES_MES = [
 
 const DIAS_SEMANA_LARGOS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 
+// Un tratamiento sin precio (0 o sin dato) no lo muestra: se devuelve cadena
+// vacía y cada pantalla decide no renderizar el bloque del precio.
 function formatearPrecio(valor) {
-    return `$${Number(valor || 0).toLocaleString("es-CL")}`;
+    const numero = Number(valor || 0);
+    return numero > 0 ? `$${numero.toLocaleString("es-CL")}` : "";
 }
 
 function formatearDuracion(minutos) {

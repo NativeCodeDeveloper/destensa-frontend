@@ -108,7 +108,10 @@ function TarjetaTratamiento({ tratamiento, onElegir }) {
                 {formatearDuracion(tratamiento.duracion_min)}
             </span>
             <span className="mt-auto flex items-end justify-between gap-3 pt-6">
-                <span className="text-xl font-bold text-slate-900">{formatearPrecio(tratamiento.precio)}</span>
+                {/* Sin precio (0 o sin dato) la tarjeta no lo muestra. */}
+                {Number(tratamiento.precio) > 0 && (
+                    <span className="text-xl font-bold text-slate-900">{formatearPrecio(tratamiento.precio)}</span>
+                )}
                 <span className="inline-flex items-center gap-1 text-sm font-semibold text-marca">
                     Reservar
                     <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />

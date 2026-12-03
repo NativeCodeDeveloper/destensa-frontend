@@ -115,7 +115,8 @@ export default function SeleccionarFechayHora() {
                         <p className="font-semibold text-slate-900">{reserva.nombreServicio}</p>
                         <p className="mt-0.5 flex items-center gap-1.5 text-slate-500">
                             <Clock className="size-3.5" aria-hidden />
-                            {formatearDuracion(duracionMin)} · {formatearPrecio(reserva.precio)}
+                            {formatearDuracion(duracionMin)}
+                            {Number(reserva.precio) > 0 ? ` · ${formatearPrecio(reserva.precio)}` : ""}
                         </p>
                     </div>
                 </header>

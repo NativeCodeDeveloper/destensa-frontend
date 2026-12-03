@@ -24,7 +24,8 @@ export default function ReservaCompletada() {
         { etiqueta: "Fecha", valor: <span className="first-letter:uppercase">{fechaLarga(reserva.fecha)}</span> },
         { etiqueta: "Hora", valor: `${reserva.horaInicio} – ${reserva.horaFinalizacion}` },
         { etiqueta: "Duración", valor: formatearDuracion(reserva.duracionMin) },
-        { etiqueta: "Valor", valor: formatearPrecio(reserva.precio) },
+        // Sin precio (0 o sin dato) la fila "Valor" no aparece en el resumen.
+        ...(Number(reserva.precio) > 0 ? [{ etiqueta: "Valor", valor: formatearPrecio(reserva.precio) }] : []),
     ];
 
     function volverAlInicio() {

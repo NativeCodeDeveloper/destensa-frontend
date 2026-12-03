@@ -168,10 +168,13 @@ export default function FormularioDeReservas() {
                                 {reserva.horaInicio} – {reserva.horaFinalizacion} · {formatearDuracion(reserva.duracionMin)}
                             </li>
                         </ul>
-                        <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
-                            <span className="text-sm text-slate-500">Valor</span>
-                            <span className="text-lg font-bold text-slate-900">{formatearPrecio(reserva.precio)}</span>
-                        </div>
+                        {/* Sin precio (0 o sin dato) la fila "Valor" no se muestra. */}
+                        {Number(reserva.precio) > 0 && (
+                            <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
+                                <span className="text-sm text-slate-500">Valor</span>
+                                <span className="text-lg font-bold text-slate-900">{formatearPrecio(reserva.precio)}</span>
+                            </div>
+                        )}
                     </aside>
                 </div>
             </div>

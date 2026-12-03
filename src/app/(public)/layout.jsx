@@ -17,7 +17,8 @@ export default function PublicLayout({ children }) {
           <ToasterClient />
 
           <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm">
-            <div className="mx-auto flex h-14 max-w-5xl items-center px-4 sm:h-16">
+            {/* Header más alto para que el logo crezca sin pegarse a los bordes. */}
+            <div className="mx-auto flex h-16 max-w-5xl items-center px-4 sm:h-20">
               <LogoPublico />
             </div>
           </header>
