@@ -46,7 +46,9 @@ function armarConsentimientoInformado({ modo, borrador, empresa, texto, procedim
         : []),
     ],
     [
-      { rotulo: "Profesional tratante", valor: profesional.nombre, completo: true },
+      // El listado de "profesionales" de la clínica guarda el lugar de atención
+      // (Box 1, Box 2…), así que el rótulo lo nombra como tal.
+      { rotulo: "Lugar de atención", valor: profesional.nombre, completo: true },
       { rotulo: "RUT", valor: profesional.rut },
       { rotulo: "Registro SIS", valor: profesional.registroSis ? `N° ${profesional.registroSis}` : "" },
       { rotulo: "Profesión / Especialidad", valor: profesional.especialidad, completo: true },

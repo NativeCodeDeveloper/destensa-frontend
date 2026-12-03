@@ -32,11 +32,6 @@ import { formatRut, cleanRut, getStateTokens } from "@/lib/designTokens";
 import { etiquetaDocumento, formatearDocumento, textoDocumento } from "@/lib/rut";
 import { rutaAgendarPaciente } from "@/lib/agendarPaciente";
 import { rutPerteneceAOtroPaciente } from "@/lib/validarRutPaciente";
-import {
-    canAccessOdontograma,
-    canAccessRecetasEnFicha,
-    getDashboardRoleFromUser,
-} from "@/lib/dashboard-access";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import BotonAyuda from "@/Componentes/BotonAyuda";
 import TutorialGuiadoFichas from "@/Componentes/TutorialGuiadoFichas";
@@ -194,10 +189,6 @@ export default function Paciente() {
         };
     }, [mostrarFormulario]);
 
-
-    function verOdontogramas() {
-        router.push(`/dashboard/odontogramasPaciente/${id_paciente}`);
-    }
 
     function irACotizaciones() {
         router.push(`/dashboard/cotizacionesPaciente/${id_paciente}`);
@@ -735,16 +726,6 @@ export default function Paciente() {
         setFichasExpandidas(new Set([listaFichasOrdenada[0].id_ficha]));
     }, [listaFichasOrdenada, id_paciente]);
 
-    const dashboardRole = getDashboardRoleFromUser(user);
-    const canSeeOdontograma = canAccessOdontograma(dashboardRole);
-    const canSeeRecetaMedica = canAccessRecetasEnFicha(dashboardRole);
-
-
-
-    function irAReceta(id_paciente) {
-        router.push(`/dashboard/recetaPacientes/${id_paciente}`);
-    }
-
     function irADocumentos() {
         router.push(`/dashboard/archivosPacientes/${id_paciente}`);
     }
@@ -1281,7 +1262,9 @@ export default function Paciente() {
                     {/* ── Contenido Principal (8 slots) ── */}
                     <div className="xl:col-span-8 space-y-5">
                         
-                        {/* Acciones Rápidas */}
+                        {/* Acciones Rápidas. Sin Odontograma, Recetas ni Telemedicina:
+                            se retiraron de la carpeta para todos los perfiles. Las
+                            páginas siguen existiendo y se puede llegar por URL. */}
                         <div data-tour="ficha-acciones-rapidas" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                             <button data-tour="ficha-boton-nueva" onClick={() => nuevaFichaClinica(id_paciente)} className="group flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left shadow-sm transition-all duration-200 hover:border-slate-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2">
                                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1D1D1F] text-white transition-colors duration-200 group-hover:bg-[#007AFF]">
@@ -1295,22 +1278,6 @@ export default function Paciente() {
                                 </span>
                                 <span className="text-[13px] font-semibold text-slate-800">Agendar</span>
                             </button>
-                            {canSeeOdontograma && (
-                                <button onClick={verOdontogramas} className="group flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left shadow-sm transition-all duration-200 hover:border-slate-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2">
-                                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1D1D1F] text-white transition-colors duration-200 group-hover:bg-[#007AFF]">
-                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 9.75h4.5m-4.5 4.5h4.5M7.5 3.75h9A2.25 2.25 0 0118.75 6v12A2.25 2.25 0 0116.5 20.25h-9A2.25 2.25 0 015.25 18V6A2.25 2.25 0 017.5 3.75z" /></svg>
-                                    </span>
-                                    <span className="text-[13px] font-semibold text-slate-800">Odontograma</span>
-                                </button>
-                            )}
-                            {canSeeRecetaMedica && (
-                                <button onClick={() => irAReceta(id_paciente)} className="group flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left shadow-sm transition-all duration-200 hover:border-slate-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2">
-                                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1D1D1F] text-white transition-colors duration-200 group-hover:bg-[#007AFF]">
-                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6M7 4h10a2 2 0 012 2v12a2 2 0 01-2 2H7a2 2 0 01-2-2V6a2 2 0 012-2z" /></svg>
-                                    </span>
-                                    <span className="text-[13px] font-semibold text-slate-800">Recetas</span>
-                                </button>
-                            )}
                             <button type="button" onClick={irACotizaciones} className="group flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left shadow-sm transition-all duration-200 hover:border-slate-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2">
                                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1D1D1F] text-white transition-colors duration-200 group-hover:bg-[#007AFF]">
                                     <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H7" /></svg>
@@ -1322,16 +1289,6 @@ export default function Paciente() {
                                     <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" /></svg>
                                 </span>
                                 <span className="text-[13px] font-semibold text-slate-800">Documentos</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => router.push(`/dashboard/telemedicina/${id_paciente}`)}
-                                className="group flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left shadow-sm transition-all duration-200 hover:border-slate-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
-                            >
-                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1D1D1F] text-white transition-colors duration-200 group-hover:bg-[#007AFF]">
-                                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
-                                </span>
-                                <span className="text-[13px] font-semibold text-slate-800">Telemedicina</span>
                             </button>
                             <button
                                 type="button"
@@ -1648,7 +1605,9 @@ export default function Paciente() {
                                                     <TableRow className="bg-slate-50/60 hover:bg-slate-50/60">
                                                         <TableHead className="w-[14%] text-[12px] font-medium text-slate-500">Fecha</TableHead>
                                                         <TableHead className="w-[9%] text-[12px] font-medium text-slate-500">Hora</TableHead>
-                                                        <TableHead className="w-[21%] text-[12px] font-medium text-slate-500">Profesional</TableHead>
+                                                        {/* La reserva trae el box/lugar de la atención
+                                                            (nombreProfesional: "Box 2"…), no una persona. */}
+                                                        <TableHead className="w-[21%] text-[12px] font-medium text-slate-500">Lugar de atención</TableHead>
                                                         <TableHead className="w-[23%] text-[12px] font-medium text-slate-500">Motivo</TableHead>
                                                         <TableHead className="w-[13%] text-[12px] font-medium text-slate-500">Monto</TableHead>
                                                         <TableHead className="w-[20%] text-[12px] font-medium text-slate-500">Estado</TableHead>

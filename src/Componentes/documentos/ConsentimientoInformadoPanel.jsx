@@ -116,7 +116,7 @@ export default function ConsentimientoInformadoPanel({ paciente, incrustado = fa
   const falta = !anexo
     ? "Elige el procedimiento."
     : !profesional
-    ? "Selecciona el profesional tratante."
+    ? "Selecciona el lugar de atención."
     : conRepresentante && !representante.nombre.trim()
     ? "Ingresa el nombre del representante legal."
     : "";
@@ -137,8 +137,11 @@ export default function ConsentimientoInformadoPanel({ paciente, incrustado = fa
               ))}
             </select>
           </label>
+          {/* Lo que la clínica registra en su listado de "profesionales" es el
+              lugar donde se realiza la atención (Box 1, Box 2…), no una persona:
+              la etiqueta lo nombra como lo que es. */}
           <label className="block">
-            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Profesional tratante</span>
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Lugar de atención</span>
             <select value={idProfesional} onChange={(e) => setIdProfesional(e.target.value)} className={campo}>
               <option value="">Selecciona…</option>
               {profesionales.map((p) => (

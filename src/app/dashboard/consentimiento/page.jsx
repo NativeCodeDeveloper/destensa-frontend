@@ -176,7 +176,7 @@ function ModuloConsentimiento() {
     function validarDatos() {
         if (!paciente || !datosPaciente?.nombre || !datosPaciente.documento) return "Faltan datos de identificación del paciente.";
         if (!anexo) return "Selecciona el procedimiento.";
-        if (!profesional?.nombre || !profesional.rut) return "Selecciona un profesional con nombre y RUT registrados.";
+        if (!profesional?.nombre || !profesional.rut) return "Selecciona un lugar de atención con nombre y RUT registrados.";
         if (!fecha || !hora || !centro.trim() || !motivo.trim()) return "Completa la fecha, hora, centro y motivo de la consulta.";
         if (conRepresentante && (!representante.nombre.trim() || !representante.documento.trim())) return "Completa el nombre y RUT del representante.";
         return "";
@@ -371,10 +371,10 @@ function ModuloConsentimiento() {
                             </section>
 
                             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                                <div className="mb-5 flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1D1D1F] text-xs font-bold text-white">02</span><h2 className="font-semibold">Profesional tratante</h2></div>
-                                <label><span className={etiqueta}>Profesional</span>
+                                <div className="mb-5 flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1D1D1F] text-xs font-bold text-white">02</span><h2 className="font-semibold">Lugar de atención</h2></div>
+                                <label><span className={etiqueta}>Lugar de atención</span>
                                     <select value={idProfesional} disabled={bloqueado} onChange={(e) => cambiar(setIdProfesional, e.target.value)} className={campo}>
-                                        <option value="">Selecciona un profesional</option>
+                                        <option value="">Selecciona un lugar de atención</option>
                                         {profesionales.map((item) => <option key={item.id_profesional} value={item.id_profesional}>{item.nombreProfesional}</option>)}
                                     </select>
                                 </label>
@@ -420,7 +420,7 @@ function ModuloConsentimiento() {
                                             ? <h4 key={indice} className="mb-2 mt-4 text-xs font-semibold">{bloque.texto}</h4>
                                             : bloque.tipo === "lista"
                                             ? <ul key={indice} className="mb-3 list-disc space-y-1 pl-5 text-xs leading-6 text-slate-600">{bloque.items.map((item, i) => <li key={i}>{item}</li>)}</ul>
-                                            : <p key={indice} className="mb-3 text-xs leading-6 text-slate-600">{bloque.texto}</p>) : <p className="py-10 text-center text-sm text-slate-500">Selecciona el procedimiento y el profesional para revisar el consentimiento.</p>}
+                                            : <p key={indice} className="mb-3 text-xs leading-6 text-slate-600">{bloque.texto}</p>) : <p className="py-10 text-center text-sm text-slate-500">Selecciona el procedimiento y el lugar de atención para revisar el consentimiento.</p>}
                                     </div>
                                 )}
                             </section>
