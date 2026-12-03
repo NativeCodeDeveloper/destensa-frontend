@@ -349,6 +349,7 @@ function CalendarioContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const [abriendoFichaClinica, setAbriendoFichaClinica] = useState(false);
+    const [registrandoPaciente, setRegistrandoPaciente] = useState(false);
 
     const [nombrePaciente, setNombrePaciente] = useState("");
     const [apellidoPaciente, setApellidoPaciente] = useState("");
@@ -770,6 +771,40 @@ function CalendarioContent() {
             toast.error("No se ha podido abrir o crear la ficha clínica de este paciente.");
         } finally {
             setAbriendoFichaClinica(false);
+        }
+    }
+
+    // Registrar paciente desde el drawer de edición de la reserva: mismo camino
+    // que "Ver ficha clínica" cuando no existe, pero sin salir de la agenda.
+    // Solo con documento conocido ("RUT desconocido" no registra nada); si ya
+    // hay un paciente con ese RUT se informa y no se crea duplicado.
+    async function registrarPacienteDesdeReserva(reserva, datosFormulario) {
+        const rutNormalizado = normalizarRut(reserva?.rut);
+        if (!rutNormalizado || rutNormalizado === "RUTDESCONOCIDO") {
+            toast.error("No se puede registrar un paciente sin RUT conocido.");
+            return false;
+        }
+
+        try {
+            setRegistrandoPaciente(true);
+            const existente = await buscarPacientePorRut(reserva.rut);
+            if (existente?.id_paciente) {
+                toast.error("Ya existe un paciente registrado con este RUT.");
+                return false;
+            }
+
+            await crearPacienteDesdeReserva({
+                ...reserva,
+                tipo_documento: datosFormulario?.tipo_documento ?? reserva?.tipo_documento,
+            });
+            toast.success("Paciente registrado correctamente con los datos de la reserva.");
+            return true;
+        } catch (error) {
+            console.log(error);
+            toast.error("No se ha podido registrar al paciente con los datos de la reserva.");
+            return false;
+        } finally {
+            setRegistrandoPaciente(false);
         }
     }
 
@@ -3160,6 +3195,8 @@ function CalendarioContent() {
                         onEliminar={() => eliminadoReserva(selectionDraft.id_reserva)}
                         onVerFichaClinica={verFichaClinicaPaciente}
                         cargandoFichaClinica={abriendoFichaClinica}
+                        onRegistrarPaciente={registrarPacienteDesdeReserva}
+                        registrandoPaciente={registrandoPaciente}
                         onBloquear={(motivo) => insertarBloqueoHorario(
                             idProfesionalPopup || id_profesional,
                             formatearFechaLocal(selectionDraft.start),

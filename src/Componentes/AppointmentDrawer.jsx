@@ -682,12 +682,26 @@ function FormSection({
   const [pacienteCoincidente, setPacienteCoincidente] = useState(null);
   const [buscandoPaciente, setBuscandoPaciente] = useState(false);
   const [errorBusquedaPaciente, setErrorBusquedaPaciente] = useState("");
+  // Popup de confirmación para registrar al paciente con los datos de la reserva.
+  const [confirmarRegistro, setConfirmarRegistro] = useState(false);
   const esRutDesconocido = String(popupForm.rut ?? "")
     .replace(/\s/g, "")
     .toUpperCase() === "RUTDESCONOCIDO";
 
   // Pasaporte y DNI se buscan con letras y números (5 a 20); el RUT, con 8 o 9 caracteres.
   const esExtranjero = esDocumentoExtranjero(popupForm.tipo_documento);
+
+  // El registro de paciente exige documento válido: RUT con dígito verificador
+  // (8 o 9 caracteres) o pasaporte/DNI con número (5+). Con "RUT desconocido"
+  // no se puede registrar: no habría documento con qué crear la ficha.
+  const documentoRegistro = esExtranjero
+    ? limpiarPasaporte(popupForm.rut)
+    : String(popupForm.rut ?? "").replace(/[^0-9kK]/g, "").toUpperCase();
+  const registroHabilitado = !esRutDesconocido && (
+    esExtranjero
+      ? documentoRegistro.length >= 5
+      : documentoRegistro.length === 8 || documentoRegistro.length === 9
+  );
 
   useEffect(() => {
     const rutBusqueda = esExtranjero
@@ -1196,6 +1210,10 @@ export function AppointmentDrawer({
   onBloquear,
   onVerFichaClinica,
   cargandoFichaClinica = false,
+  // Registrar al paciente con los datos de la reserva (calendario/page.jsx).
+  // Sin esta prop el botón no se dibuja (otros montajes del drawer).
+  onRegistrarPaciente,
+  registrandoPaciente = false,
   listaProfesionales = [],
   // listaPrestaciones: array de servicios del sistema para el dropdown de tipo de consulta.
   // Se obtiene del endpoint GET /serviciosProfesionales/seleccionarTodosServiciosProfesionales
@@ -1230,11 +1248,15 @@ export function AppointmentDrawer({
   // Cerrar con Esc
   useEffect(() => {
     function handleKey(e) {
-      if (e.key === "Escape") onClose?.();
+      // Con el popup de registro abierto, Esc lo cierra a él, no el drawer.
+      if (e.key === "Escape") {
+        if (confirmarRegistro) setConfirmarRegistro(false);
+        else onClose?.();
+      }
     }
     document.addEventListener("keydown", handleKey);
     return () => document.removeEventListener("keydown", handleKey);
-  }, [onClose]);
+  }, [onClose, confirmarRegistro]);
 
   // Bloquear scroll del body
   useEffect(() => {
@@ -1281,24 +1303,49 @@ export function AppointmentDrawer({
               </p>
             )}
             {mode === "edit" && canSeeFichasClinicas && (
-              <button
-                type="button"
-                onClick={() => onVerFichaClinica?.(reserva)}
-                disabled={cargandoFichaClinica}
-                className="mt-3 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#007AFF]/20 bg-[#007AFF]/[0.06] px-3 text-[11px] font-bold text-[#0062CC] transition-colors hover:border-[#007AFF]/30 hover:bg-[#007AFF]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF]/30 disabled:cursor-wait disabled:opacity-60"
-              >
-                {cargandoFichaClinica ? (
-                  <svg className="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                  </svg>
-                ) : (
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                  </svg>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onVerFichaClinica?.(reserva)}
+                  disabled={cargandoFichaClinica}
+                  className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#007AFF]/20 bg-[#007AFF]/[0.06] px-3 text-[11px] font-bold text-[#0062CC] transition-colors hover:border-[#007AFF]/30 hover:bg-[#007AFF]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF]/30 disabled:cursor-wait disabled:opacity-60"
+                >
+                  {cargandoFichaClinica ? (
+                    <svg className="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                  ) : (
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                  )}
+                  {cargandoFichaClinica ? "Buscando ficha..." : "Ver ficha clínica"}
+                </button>
+                {/* Registrar paciente con los datos de la reserva. Verde translúcido,
+                    misma forma que "Ver ficha clínica". Con RUT desconocido o documento
+                    inválido queda deshabilitado: sin documento no hay ficha que crear. */}
+                {onRegistrarPaciente && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmarRegistro(true)}
+                    disabled={!registroHabilitado || registrandoPaciente || cargandoFichaClinica}
+                    title={
+                      esRutDesconocido
+                        ? "No se puede registrar un paciente con RUT desconocido"
+                        : registroHabilitado
+                        ? "Crear el paciente con los datos de esta reserva"
+                        : "Ingresa un documento válido para registrar al paciente"
+                    }
+                    className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#16A34A]/25 bg-[#16A34A]/[0.10] px-3 text-[11px] font-bold text-[#15803D] transition-colors hover:border-[#16A34A]/40 hover:bg-[#16A34A]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]/30 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zm13 3v-6m3 3h-6" />
+                    </svg>
+                    Registrar Paciente
+                  </button>
                 )}
-                {cargandoFichaClinica ? "Buscando ficha..." : "Ver ficha clínica"}
-              </button>
+              </div>
             )}
           </div>
           <button
@@ -1415,6 +1462,81 @@ export function AppointmentDrawer({
           <p className="hidden sm:block text-center text-[10px] text-slate-400 mt-1">Atajo: <kbd className="rounded bg-slate-200 px-1 py-0.5 text-[10px] font-mono">Esc</kbd> para cerrar</p>
         </div>
       </aside>
+
+      {/* Confirmación para registrar al paciente con los datos de la reserva.
+          Si la búsqueda por RUT ya encontró un paciente, se informa y no se
+          puede confirmar: no se crean pacientes duplicados. */}
+      {confirmarRegistro && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/30 p-4 backdrop-blur-[2px]"
+          onClick={() => { if (!registrandoPaciente) setConfirmarRegistro(false); }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Registrar paciente"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_24px_70px_rgba(15,23,42,0.25)]"
+          >
+            <h3 className="text-[15px] font-semibold text-slate-900">Registrar paciente</h3>
+            {pacienteCoincidente ? (
+              <>
+                <p className="mt-3 rounded-xl border border-red-100 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-600">
+                  Ya existe un paciente registrado con este RUT.
+                </p>
+                <p className="mt-2 text-[12px] leading-snug text-slate-500">
+                  {[pacienteCoincidente.nombre, pacienteCoincidente.apellido].filter(Boolean).join(" ")}
+                  {pacienteCoincidente.rut ? ` · ${pacienteCoincidente.rut}` : ""}
+                </p>
+                <div className="mt-4 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmarRegistro(false)}
+                    className="h-9 rounded-xl border border-slate-200 px-4 text-[13px] font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+                  >
+                    Entendido
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="mt-2 text-[13px] leading-relaxed text-slate-600">
+                  ¿Está seguro de que desea registrar al paciente con los datos de la reserva?
+                </p>
+                <div className="mt-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+                  <p className="text-[13px] font-semibold text-slate-800">
+                    {[popupForm.nombrePaciente, popupForm.apellidoPaciente].map((v) => String(v ?? "").trim()).filter(Boolean).join(" ") || "Sin nombre en la reserva"}
+                  </p>
+                  <p className="mt-0.5 text-[12px] font-medium text-slate-500">
+                    {etiquetaDocumento(popupForm.tipo_documento)}: {popupForm.rut}
+                  </p>
+                </div>
+                <div className="mt-4 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={registrandoPaciente}
+                    onClick={() => setConfirmarRegistro(false)}
+                    className="h-9 rounded-xl border border-slate-200 px-4 text-[13px] font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={registrandoPaciente}
+                    onClick={async () => {
+                      const creado = await onRegistrarPaciente?.(reserva, popupForm);
+                      if (creado) setConfirmarRegistro(false);
+                    }}
+                    className="h-9 rounded-xl bg-[#16A34A] px-4 text-[13px] font-semibold text-white shadow-sm transition-all hover:bg-[#15803D] active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
+                  >
+                    {registrandoPaciente ? "Registrando..." : "Registrar"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Animación CSS inline */}
       <style>{`
