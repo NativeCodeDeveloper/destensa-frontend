@@ -1229,6 +1229,8 @@ export function AppointmentDrawer({
 
   // ── Registrar paciente con los datos de la reserva ──────────────────────
   const [confirmarRegistro, setConfirmarRegistro] = useState(false);
+  // Popup de confirmación antes de eliminar la reserva.
+  const [confirmarEliminacion, setConfirmarEliminacion] = useState(false);
   // Mensaje mostrado dentro del popup cuando la creación no procede (RUT ya
   // registrado). Lo llena el resultado del callback del calendario.
   const [errorRegistro, setErrorRegistro] = useState("");
@@ -1253,15 +1255,18 @@ export function AppointmentDrawer({
   // Cerrar con Esc
   useEffect(() => {
     function handleKey(e) {
-      // Con el popup de registro abierto, Esc lo cierra a él, no el drawer.
+      // Con un popup de confirmación abierto, Esc lo cierra a él, no el drawer.
       if (e.key === "Escape") {
-        if (confirmarRegistro) setConfirmarRegistro(false);
+        if (confirmarEliminacion) setConfirmarEliminacion(false);
+        else if (confirmarRegistro) {
+          if (!registrandoPaciente) setConfirmarRegistro(false);
+        }
         else onClose?.();
       }
     }
     document.addEventListener("keydown", handleKey);
     return () => document.removeEventListener("keydown", handleKey);
-  }, [onClose, confirmarRegistro]);
+  }, [onClose, confirmarRegistro, confirmarEliminacion, registrandoPaciente]);
 
   // Bloquear scroll del body
   useEffect(() => {
@@ -1450,7 +1455,7 @@ export function AppointmentDrawer({
                   <>
                     <button
                       type="button"
-                      onClick={onEliminar}
+                      onClick={() => setConfirmarEliminacion(true)}
                       className="h-11 rounded-xl border border-[#FF3B30]/25 bg-[#FF3B30]/[0.08] px-4 text-sm font-semibold text-[#C4291D] hover:bg-[#FF3B30]/[0.12] active:scale-[0.99] transition-all"
                     >
                       Eliminar
@@ -1541,6 +1546,47 @@ export function AppointmentDrawer({
                 </div>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Confirmación antes de eliminar la reserva: la hora queda libre y la
+          acción no tiene vuelta atrás, así que nunca se elimina de un clic. */}
+      {confirmarEliminacion && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/30 p-4 backdrop-blur-[2px]"
+          onClick={() => setConfirmarEliminacion(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Eliminar reserva"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_24px_70px_rgba(15,23,42,0.25)]"
+          >
+            <h3 className="text-[15px] font-semibold text-slate-900">Eliminar reserva</h3>
+            <p className="mt-2 text-[13px] leading-relaxed text-slate-600">
+              ¿Está seguro de que desea eliminar esta reserva? Si la elimina, la hora quedará disponible y no podrá volver a recuperarla.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmarEliminacion(false)}
+                className="h-9 rounded-xl border border-slate-200 px-4 text-[13px] font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmarEliminacion(false);
+                  onEliminar?.();
+                }}
+                className="h-9 rounded-xl bg-[#FF3B30] px-4 text-[13px] font-semibold text-white shadow-sm transition-all hover:bg-[#E0342A] active:scale-[0.99]"
+              >
+                Sí, eliminar
+              </button>
+            </div>
           </div>
         </div>
       )}
