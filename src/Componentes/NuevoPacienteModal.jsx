@@ -1,18 +1,21 @@
 "use client";
 
 import { fetchConCarga as fetch } from "@/lib/fetchConCarga";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
+import { CalendarPlus, CircleAlert } from "lucide-react";
 import ShadcnInput from "@/Componentes/shadcnInput2";
 import { ShadcnSelect } from "@/Componentes/shadcnSelect";
 import ShadcnDatePicker from "@/Componentes/shadcnDatePicker";
 import { Textarea } from "@/components/ui/textarea";
 import { RutInput } from "@/Componentes/RutInput";
 import { PhoneInput } from "@/Componentes/PhoneInput";
-import { TIPOS_DOCUMENTO, validarDocumento } from "@/lib/rut";
+import { TIPOS_DOCUMENTO, esDocumentoExtranjero, limpiarPasaporte, limpiarRut, validarDocumento } from "@/lib/rut";
 import { NOMBRES_PREVISION, previsionIdDesdeNombre } from "@/lib/previsiones";
-
+import { rutaAgendarPaciente } from "@/lib/agendarPaciente";
+import { buscarPacientePorRut } from "@/lib/buscarPaciente";
 
 const ESTADO_INICIAL = {
   nombre: "",
@@ -32,17 +35,14 @@ const ESTADO_INICIAL = {
 };
 
 // Orden de foco al primer error: sigue el orden visual del formulario.
+// Solo documento, nombre, apellido y teléfono son obligatorios; el resto viaja
+// con su valor por defecto ("1900-01-01", "No especifica", FONASA) o "NO
+// INDICADO" cuando no se llena — el backend exige que ningún campo llegue vacío.
 const CAMPOS_REQUERIDOS = [
+  "rut",
   "nombre",
   "apellido",
-  "rut",
-  "nacimiento",
-  "sexo",
-  "prevision",
   "telefono",
-  "correo",
-  "direccion",
-  "pais",
 ];
 
 const ETIQUETAS = {
@@ -71,7 +71,8 @@ export function validarPaciente(datos) {
     errores.prevision = "Seleccione una previsión válida.";
   }
 
-  if (!errores.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(datos.correo.trim())) {
+  // El correo es opcional: solo se valida su formato si se ingresó uno.
+  if (!errores.correo && String(datos.correo ?? "").trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(datos.correo.trim())) {
     errores.correo = "Ingrese un correo electrónico válido.";
   }
 
@@ -86,9 +87,13 @@ export function validarPaciente(datos) {
 function Campo({ etiqueta, requerido, error, htmlFor, ancho = "", children }) {
   return (
     <div className={`space-y-1.5 ${ancho}`}>
-      <label htmlFor={htmlFor} className="block text-[13px] font-medium text-slate-700">
-        {etiqueta}
-        {requerido ? <span className="ml-0.5 text-slate-400">*</span> : null}
+      <label htmlFor={htmlFor} className="flex items-center gap-1.5 text-[13px] font-medium text-slate-700">
+        <span>{etiqueta}</span>
+        {requerido ? (
+          <span className="text-[10px] font-semibold text-slate-400">
+            (Obligatorio)
+          </span>
+        ) : null}
       </label>
       {children}
       {error ? (
@@ -100,17 +105,26 @@ function Campo({ etiqueta, requerido, error, htmlFor, ancho = "", children }) {
   );
 }
 
-export default function NuevoPacienteModal({ abierto, onCerrar, onCreado }) {
+export default function NuevoPacienteModal({ abierto, onCerrar, onCreado, alAgendarExistente }) {
   const API = process.env.NEXT_PUBLIC_API_URL;
+  const router = useRouter();
   const [datos, setDatos] = useState(ESTADO_INICIAL);
   const [errores, setErrores] = useState({});
-  const [enviando, setEnviando] = useState(false);
+  // null | "registrar" | "agendar": cuál botón del footer está enviando.
+  const [enviando, setEnviando] = useState(null);
   const [montado, setMontado] = useState(false);
   const [visible, setVisible] = useState(false);
 
+  // Chequeo en vivo del documento (mismo patrón del drawer de reservas:
+  // debounce de 350 ms + AbortController contra /pacientes/buscarRutEspecifico).
+  const [pacienteExistente, setPacienteExistente] = useState(null);
+  const [buscandoPaciente, setBuscandoPaciente] = useState(false);
+  const [errorBusqueda, setErrorBusqueda] = useState("");
+
   const panelRef = useRef(null);
-  const primerCampoRef = useRef(null);
   const focoPrevioRef = useRef(null);
+
+  const esExtranjero = esDocumentoExtranjero(datos.tipo_documento);
 
   useEffect(() => setMontado(true), []);
 
@@ -140,7 +154,10 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado }) {
 
     setDatos(ESTADO_INICIAL);
     setErrores({});
-    setEnviando(false);
+    setEnviando(null);
+    setPacienteExistente(null);
+    setBuscandoPaciente(false);
+    setErrorBusqueda("");
     focoPrevioRef.current = document.activeElement;
 
     const overflowPrevio = document.body.style.overflow;
@@ -148,7 +165,10 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado }) {
 
     const raf = requestAnimationFrame(() => {
       setVisible(true);
-      primerCampoRef.current?.focus();
+      // El documento es el primer campo del flujo: el foco parte ahí. RutInput
+      // no expone ref, así que se toma el primer input del panel (el input del
+      // documento; las pestañas RUT/Pasaporte/DNI son botones).
+      panelRef.current?.querySelector("input")?.focus();
     });
 
     return () => {
@@ -195,7 +215,91 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado }) {
     return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [abierto, cerrar]);
 
-  async function registrar() {
+  // Deja al paciente listo para agendar: en el calendario el handler precarga
+  // los datos y abre el drawer; sin handler propio (listaPacientes) navega a la
+  // ruta de precarga ya probada (sessionStorage + ?agendar=<id>).
+  function agendarConPaciente(paciente) {
+    onCerrar();
+    if (typeof alAgendarExistente === "function") {
+      alAgendarExistente(paciente);
+      return;
+    }
+    router.push(rutaAgendarPaciente(paciente));
+  }
+
+  // Documento ya registrado: el flujo pasa a ser agendar, no registrar.
+  function agendarExistente() {
+    if (!pacienteExistente) return;
+    agendarConPaciente(pacienteExistente);
+  }
+
+  // Igual que el drawer de reservas: 350 ms de debounce, AbortController y
+  // coincidencia exacta del documento limpio. Con formato incompleto no se
+  // consulta nada.
+  useEffect(() => {
+    const documentoBusqueda = esExtranjero
+      ? limpiarPasaporte(datos.rut)
+      : limpiarRut(datos.rut);
+
+    setPacienteExistente(null);
+    setErrorBusqueda("");
+
+    const largoValido = esExtranjero
+      ? documentoBusqueda.length >= 5
+      : documentoBusqueda.length === 8 || documentoBusqueda.length === 9;
+
+    if (!largoValido) {
+      setBuscandoPaciente(false);
+      return undefined;
+    }
+
+    const controlador = new AbortController();
+    const temporizador = setTimeout(async () => {
+      try {
+        setBuscandoPaciente(true);
+        const res = await fetch(`${API}/pacientes/buscarRutEspecifico`, {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ rut: documentoBusqueda }),
+          mode: "cors",
+          signal: controlador.signal,
+        });
+
+        if (!res.ok) {
+          throw new Error("No fue posible consultar el documento.");
+        }
+
+        const respuesta = await res.json();
+        const pacientes = Array.isArray(respuesta) ? respuesta : respuesta ? [respuesta] : [];
+        const coincidencia = pacientes.find(
+          (paciente) =>
+            (esExtranjero ? limpiarPasaporte(paciente?.rut) : limpiarRut(paciente?.rut)) === documentoBusqueda
+        );
+
+        if (!controlador.signal.aborted) {
+          setPacienteExistente(coincidencia || null);
+        }
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          setErrorBusqueda("No fue posible consultar los datos del paciente.");
+        }
+      } finally {
+        if (!controlador.signal.aborted) {
+          setBuscandoPaciente(false);
+        }
+      }
+    }, 350);
+
+    return () => {
+      clearTimeout(temporizador);
+      controlador.abort();
+    };
+  }, [API, esExtranjero, datos.rut]);
+
+  function validarAntesDeEnviar() {
     const erroresDetectados = validarPaciente(datos);
 
     if (Object.keys(erroresDetectados).length > 0) {
@@ -205,11 +309,14 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado }) {
         ?.querySelector(`[data-campo="${primerError}"]`)
         ?.scrollIntoView({ behavior: "smooth", block: "center" });
       toast.error("Revisa los campos marcados antes de continuar.");
-      return;
+      return false;
     }
+    return true;
+  }
 
-    setEnviando(true);
-
+  // POST a /pacientes/pacientesInsercion. Devuelve true solo si se creó;
+  // los errores (duplicado, fallo del servidor, red) se informan acá dentro.
+  async function enviarInsercion() {
     try {
       const res = await fetch(`${API}/pacientes/pacientesInsercion`, {
         method: "POST",
@@ -222,13 +329,15 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado }) {
           apellido: datos.apellido.trim(),
           rut: datos.rut,
           tipo_documento: datos.tipo_documento,
-          nacimiento: datos.nacimiento,
-          sexo: datos.sexo.trim(),
-          prevision_id: previsionIdDesdeNombre(datos.prevision),
+          // Opcionales con las mismas convenciones que usa el calendario al crear
+          // pacientes desde reservas; el backend rechaza campos vacíos.
+          nacimiento: datos.nacimiento || "1900-01-01",
+          sexo: datos.sexo.trim() || "No especifica",
+          prevision_id: previsionIdDesdeNombre(datos.prevision) || previsionIdDesdeNombre("FONASA"),
           telefono: datos.telefono,
           correo: datos.correo.trim(),
-          direccion: datos.direccion.trim(),
-          pais: datos.pais.trim(),
+          direccion: datos.direccion.trim() || "NO INDICADO",
+          pais: datos.pais.trim() || "NO INDICADO",
           observacion1: datos.observacion1,
           apoderado: "",
           apoderado_rut: "",
@@ -242,28 +351,74 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado }) {
       const respuesta = await res.json().catch(() => null);
 
       if (respuesta?.message === "duplicado") {
-        setErrores({ rut: "Ya existe un paciente registrado con este RUT." });
-        toast.error("Paciente ya existe. No se puede duplicar RUT.");
-        return;
+        setErrores({ rut: "Ya existe un paciente registrado con este documento." });
+        toast.error("Paciente ya existe. No se puede duplicar el documento.");
+        return false;
       }
 
       if (!res.ok || respuesta?.message !== true) {
         toast.error(
           "No se pudo registrar el paciente. Intenta nuevamente o contacta a soporte."
         );
-        return;
+        return false;
       }
-
-      toast.success("Paciente ingresado correctamente.");
-      await onCreado?.();
-      onCerrar();
+      return true;
     } catch (error) {
       console.error(error);
       toast.error(
         "No se pudo registrar el paciente. Intenta nuevamente o contacta a soporte."
       );
+      return false;
+    }
+  }
+
+  // Los datos del formulario con la forma de fila de pacienteDatos (lo que
+  // consumen los handlers de agendamiento).
+  function pacienteDesdeFormulario() {
+    return {
+      nombre: datos.nombre.trim(),
+      apellido: datos.apellido.trim(),
+      rut: datos.rut,
+      tipo_documento: datos.tipo_documento,
+      telefono: datos.telefono,
+      correo: datos.correo.trim(),
+    };
+  }
+
+  async function registrar() {
+    // Con el documento ya registrado el botón llega deshabilitado; el guard
+    // cubre el envío por teclado.
+    if (pacienteExistente) return;
+    if (!validarAntesDeEnviar()) return;
+
+    setEnviando("registrar");
+    try {
+      if (!(await enviarInsercion())) return;
+      toast.success("Paciente ingresado correctamente.");
+      await onCreado?.();
+      onCerrar();
     } finally {
-      setEnviando(false);
+      setEnviando(null);
+    }
+  }
+
+  // "Registrar y Agendar": crea el paciente y deja sus datos precargados en la
+  // agenda para completar la reserva de inmediato.
+  async function registrarYAgendar() {
+    if (pacienteExistente) return;
+    if (!validarAntesDeEnviar()) return;
+
+    setEnviando("agendar");
+    try {
+      if (!(await enviarInsercion())) return;
+      toast.success("Paciente ingresado correctamente. Completa la reserva en la agenda.");
+      await onCreado?.();
+      // El insert no devuelve el id: se recupera por documento para agendar con
+      // la fila real; si la búsqueda falla, se precarga desde el formulario.
+      const creado = await buscarPacientePorRut(datos.rut).catch(() => null);
+      agendarConPaciente(creado || pacienteDesdeFormulario());
+    } finally {
+      setEnviando(null);
     }
   }
 
@@ -315,11 +470,80 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado }) {
 
         <div className="flex-1 overflow-y-auto overscroll-contain px-6 py-4 sm:px-8">
           <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
+            {/* Documento primero: define si el paciente ya existe o se registra. */}
+            <div data-campo="rut" className="space-y-1.5 sm:col-span-2">
+              <label className="block text-[13px] font-medium text-slate-700">
+                Documento de identidad<span className="ml-0.5 text-slate-400">(Obligatorio)</span>
+              </label>
+              <RutInput
+                permitirExtranjero
+                tipoDocumento={datos.tipo_documento}
+                onTipoDocumentoChange={(tipo) => actualizar("tipo_documento", tipo)}
+                value={datos.rut}
+                className="h-11"
+                onChange={(limpio) => actualizar("rut", limpio)}
+              />
+              {buscandoPaciente ? (
+                <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white/80 px-3 py-2 text-[11px] font-medium text-slate-500">
+                  <svg className="h-3.5 w-3.5 animate-spin text-[#007AFF]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  Buscando paciente...
+                </div>
+              ) : null}
+              {errorBusqueda ? (
+                <p role="alert" className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-[11px] font-medium text-red-600">
+                  {errorBusqueda}
+                </p>
+              ) : null}
+              {errores.rut ? (
+                <p role="alert" className="text-[12px] font-medium text-red-600">
+                  {errores.rut}
+                </p>
+              ) : null}
+            </div>
+
+            {/* Documento ya registrado: se agenda con el paciente, no se duplica. */}
+            {pacienteExistente ? (
+              <div
+                role="alert"
+                className="relative overflow-hidden rounded-2xl border border-[#007AFF]/25 bg-gradient-to-br from-white/90 via-[#F4F9FF]/85 to-[#EAF3FF]/80 px-4 py-4 shadow-[0_12px_32px_rgba(0,122,255,0.10)] backdrop-blur-xl sm:col-span-2"
+              >
+                <div className="absolute -right-10 -top-12 h-28 w-28 rounded-full bg-[#007AFF]/10 blur-2xl" />
+                <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#007AFF]/15 bg-[#007AFF]/10 text-[#007AFF]">
+                      <CircleAlert className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0 pt-0.5">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#007AFF]">
+                        Paciente identificado
+                      </p>
+                      <p className="mt-1 text-[13px] font-semibold leading-5 text-slate-800">
+                        {pacienteExistente.nombre} {pacienteExistente.apellido}
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-4 text-slate-500">
+                        Ya está registrado con este documento. Puedes continuar su atención sin duplicar el paciente.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={agendarExistente}
+                    className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/60 bg-[#007AFF] px-5 text-[11px] font-bold tracking-wide text-white shadow-[0_8px_20px_rgba(0,122,255,0.25)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#006BE6] hover:shadow-[0_12px_24px_rgba(0,122,255,0.30)] active:translate-y-0 active:scale-[0.98] sm:w-auto"
+                  >
+                    <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+                    Agendar ahora
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
             <div data-campo="nombre">
               <Campo etiqueta="Nombre" requerido error={errores.nombre} htmlFor="np-nombre">
                 <ShadcnInput
                   id="np-nombre"
-                  ref={primerCampoRef}
                   value={datos.nombre}
                   placeholder="Juan"
                   onChange={(e) => actualizar("nombre", e.target.value)}
@@ -340,21 +564,8 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado }) {
               </Campo>
             </div>
 
-            <div data-campo="rut">
-              <Campo etiqueta="Documento de identidad" requerido error={errores.rut}>
-                <RutInput
-                  permitirExtranjero
-                  tipoDocumento={datos.tipo_documento}
-                  onTipoDocumentoChange={(tipo) => actualizar("tipo_documento", tipo)}
-                  value={datos.rut}
-                  className="h-11"
-                  onChange={(limpio) => actualizar("rut", limpio)}
-                />
-              </Campo>
-            </div>
-
             <div data-campo="nacimiento">
-              <Campo etiqueta="Fecha de nacimiento" requerido error={errores.nacimiento}>
+              <Campo etiqueta="Fecha de nacimiento" error={errores.nacimiento}>
                 <ShadcnDatePicker
                   label=""
                   className="h-11 w-full rounded-xl border-slate-200"
@@ -366,7 +577,7 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado }) {
             </div>
 
             <div data-campo="sexo">
-              <Campo etiqueta="Sexo" requerido error={errores.sexo} htmlFor="np-sexo">
+              <Campo etiqueta="Sexo" error={errores.sexo} htmlFor="np-sexo">
                 <ShadcnInput
                   id="np-sexo"
                   value={datos.sexo}
@@ -378,7 +589,7 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado }) {
             </div>
 
             <div data-campo="prevision">
-              <Campo etiqueta="Previsión" requerido error={errores.prevision}>
+              <Campo etiqueta="Previsión" error={errores.prevision}>
                 <ShadcnSelect
                   nombreDefault="Seleccione Previsión"
                   opciones={NOMBRES_PREVISION}
@@ -400,7 +611,7 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado }) {
             </div>
 
             <div data-campo="correo">
-              <Campo etiqueta="Email" requerido error={errores.correo} htmlFor="np-correo">
+              <Campo etiqueta="Email" error={errores.correo} htmlFor="np-correo">
                 <ShadcnInput
                   id="np-correo"
                   value={datos.correo}
@@ -411,25 +622,25 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado }) {
               </Campo>
             </div>
 
-            <div data-campo="direccion" className="sm:col-span-2">
-              <Campo etiqueta="Dirección" requerido error={errores.direccion} htmlFor="np-direccion">
-                <ShadcnInput
-                  id="np-direccion"
-                  value={datos.direccion}
-                  placeholder="Av. Providencia 1234, Santiago"
-                  onChange={(e) => actualizar("direccion", e.target.value)}
-                  className={campoBase}
-                />
-              </Campo>
-            </div>
-
             <div data-campo="pais">
-              <Campo etiqueta="País" requerido error={errores.pais} htmlFor="np-pais">
+              <Campo etiqueta="País" error={errores.pais} htmlFor="np-pais">
                 <ShadcnInput
                   id="np-pais"
                   value={datos.pais}
                   placeholder="Chile"
                   onChange={(e) => actualizar("pais", e.target.value)}
+                  className={campoBase}
+                />
+              </Campo>
+            </div>
+
+            <div data-campo="direccion" className="sm:col-span-2">
+              <Campo etiqueta="Dirección" error={errores.direccion} htmlFor="np-direccion">
+                <ShadcnInput
+                  id="np-direccion"
+                  value={datos.direccion}
+                  placeholder="Av. Providencia 1234, Santiago"
+                  onChange={(e) => actualizar("direccion", e.target.value)}
                   className={campoBase}
                 />
               </Campo>
@@ -467,7 +678,7 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado }) {
           </div>
         </div>
 
-        <footer className="flex items-center justify-end gap-2 px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-5">
+        <footer className="flex flex-wrap items-center justify-end gap-2 px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-5">
           <button
             type="button"
             onClick={cerrar}
@@ -479,10 +690,11 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado }) {
           <button
             type="button"
             onClick={registrar}
-            disabled={enviando}
-            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[#007AFF] px-6 text-[14px] font-semibold text-white transition-colors hover:bg-[#007AFF] disabled:opacity-60"
+            disabled={enviando || Boolean(pacienteExistente)}
+            title={pacienteExistente ? "El documento ya está registrado: agenda con el paciente existente o corrige el número." : undefined}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-[14px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
           >
-            {enviando ? (
+            {enviando === "registrar" ? (
               <>
                 <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -492,6 +704,25 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado }) {
               </>
             ) : (
               "Registrar Paciente"
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={registrarYAgendar}
+            disabled={enviando || Boolean(pacienteExistente)}
+            title={pacienteExistente ? "El documento ya está registrado: agenda con el paciente existente o corrige el número." : undefined}
+            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[#007AFF] px-6 text-[14px] font-semibold text-white transition-colors hover:bg-[#007AFF] disabled:opacity-60"
+          >
+            {enviando === "agendar" ? (
+              <>
+                <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+                </svg>
+                Registrando y agendando...
+              </>
+            ) : (
+              "Registrar y Agendar"
             )}
           </button>
         </footer>

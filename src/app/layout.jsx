@@ -114,6 +114,44 @@ export default function RootLayout({ children }) {
             strategy="beforeInteractive"
           />
         )}
+        {process.env.NODE_ENV === "development" && (
+          <Script id="react-grab-webstorm" strategy="afterInteractive">
+            {`
+              (function () {
+                var intentos = 0;
+                (function esperar() {
+                  var api = window.__REACT_GRAB__;
+                  if (!api || typeof api.registerPlugin !== 'function') {
+                    if (++intentos > 200) return;
+                    return setTimeout(esperar, 50);
+                  }
+                  if (api.getPlugins().indexOf('abrir-en-webstorm') !== -1) return;
+                  // React Grab manda rutas relativas a la raíz del repo (front/src/...) y, en
+                  // Next 16, su fetch a /__nextjs_launch-editor resuelve relativo a front/ y
+                  // da 404: cae en la pestaña de fallback en vez de abrir WebStorm. Este hook
+                  // intercepta el "abrir archivo" y lo manda al route propio del proyecto.
+                  api.registerPlugin({
+                    name: 'abrir-en-webstorm',
+                    hooks: {
+                      onOpenFile: function (filePath, lineNumber) {
+                        try {
+                          var params = new URLSearchParams();
+                          params.set('file', filePath);
+                          if (lineNumber) params.set('line', String(lineNumber));
+                          params.set('column', '1');
+                          fetch('/__open-in-editor?' + params.toString());
+                          return true;
+                        } catch (error) {
+                          return false;
+                        }
+                      },
+                    },
+                  });
+                })();
+              })();
+            `}
+          </Script>
+        )}
       </head>
         <body className="min-h-screen bg-white">
         <CargaGlobal />

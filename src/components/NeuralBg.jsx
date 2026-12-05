@@ -92,6 +92,20 @@ export default function NeuralBg({ hue = 200, saturation = 0.8, chroma = 0.6, cl
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    // Sin WebGL (aceleración de hardware desactivada, GPU bloqueada por política,
+    // escritorio remoto...), OGL construye igual un renderer con el contexto nulo
+    // y revienta en el primer uso. Se detecta antes: el fondo simplemente se
+    // queda estático (el canvas es transparente y la página se ve normal), sin
+    // ruido de errores en consola.
+    function webglDisponible() {
+      try {
+        const prueba = document.createElement('canvas');
+        return Boolean(prueba.getContext('webgl2') || prueba.getContext('webgl'));
+      } catch {
+        return false;
+      }
+    }
+
     let renderer, camera, scene, mesh;
 
     function initOGL() {
@@ -183,7 +197,7 @@ export default function NeuralBg({ hue = 200, saturation = 0.8, chroma = 0.6, cl
 
     let resizeObserver;
 
-    if (initOGL()) {
+    if (webglDisponible() && initOGL()) {
       resizeCanvas();
       render();
       window.addEventListener('resize', resizeCanvas);

@@ -20,6 +20,7 @@ import { toast } from "react-hot-toast";
 import es from "date-fns/locale/es";
 import { SelectDinamic } from "@/Componentes/SelectDinamic";
 import { AppointmentDrawer } from "@/Componentes/AppointmentDrawer";
+import NuevoPacienteModal from "@/Componentes/NuevoPacienteModal";
 import { AppointmentCard } from "@/Componentes/AppointmentCard";
 import { StatusFilterChips } from "@/Componentes/StatusFilterChips";
 import { VistaPanoramicaDiaria } from "@/Componentes/VistaPanoramicaDiaria";
@@ -350,6 +351,8 @@ function CalendarioContent() {
     const searchParams = useSearchParams();
     const [abriendoFichaClinica, setAbriendoFichaClinica] = useState(false);
     const [registrandoPaciente, setRegistrandoPaciente] = useState(false);
+    // Modal de registro directo de paciente ("Registrar Paciente" en la barra superior).
+    const [modalNuevoPaciente, setModalNuevoPaciente] = useState(false);
 
     const [nombrePaciente, setNombrePaciente] = useState("");
     const [apellidoPaciente, setApellidoPaciente] = useState("");
@@ -372,6 +375,10 @@ function CalendarioContent() {
     // Los datos se borran al leerlos: si React vuelve a correr el efecto con el mismo id
     // (modo estricto en desarrollo), no se vuelve a leer ni se vacía lo ya cargado.
     const agendarLeido = useRef(null);
+    // Handle imperativo de la panorámica: en esa vista el drawer de la grilla no
+    // se renderiza, así que "Nueva reserva" y los flujos de agendar del modal de
+    // paciente le piden abrir SU formulario de creación.
+    const panoramicaRef = useRef(null);
     useEffect(() => {
         const idAgendar = searchParams.get("agendar");
         if (idAgendar && idAgendar === agendarLeido.current) return;
@@ -989,10 +996,37 @@ function CalendarioContent() {
         });
     }
 
+    // Próximo slot de 30 min redondeado hacia arriba; si ya no cabe dentro del
+    // horario de agenda, mañana a las 09:00. Lo usan el CTA "Nueva reserva" y
+    // el "AGENDAR AHORA" del modal de nuevo paciente.
+    function proximoSlotDisponible() {
+        const ahora = new Date();
+        const h = ahora.getHours();
+        const m = ahora.getMinutes();
+
+        let sH = m < 30 ? h : h + 1;
+        let sM = m < 30 ? 30 : 0;
+
+        const inicioMin = sH * 60 + sM;
+        const fueraDiRango = inicioMin < HORA_MINIMA_AGENDA * 60 || inicioMin > HORA_MAXIMA_AGENDA * 60 - 30;
+        const inicio = new Date(ahora);
+        if (fueraDiRango) {
+            inicio.setDate(inicio.getDate() + 1);
+            inicio.setHours(9, 0, 0, 0);
+        } else {
+            inicio.setHours(sH, sM, 0, 0);
+        }
+        const fin = new Date(inicio.getTime() + 30 * 60000);
+        return { inicio, fin };
+    }
+
     // destino: { id, nombre } del profesional de la columna clickeada en la
     // panorámica. Sin destino, el drawer crea en la agenda activa (comportamiento
     // de la grilla de react-big-calendar).
-    function abrirPopupSeleccion(slotInfo, destino = null) {
+    // paciente: datos puntuales que sobreescriben la precarga del estado — el
+    // modal "Nuevo Paciente" agenda con el paciente recién encontrado y los
+    // setters del estado aún no se habrían reflejado en este closure.
+    function abrirPopupSeleccion(slotInfo, destino = null, paciente = null) {
         const start = slotInfo.start ?? slotInfo;
         const end = slotInfo.end ?? slotInfo;
         setPopupMode("create");
@@ -1013,12 +1047,12 @@ function CalendarioContent() {
 
         setSelectionDraft(nextDraft);
         setPopupForm({
-            nombrePaciente,
-            apellidoPaciente,
-            rut,
-            tipo_documento: tipoDocumento,
-            telefono,
-            email,
+            nombrePaciente: paciente?.nombre ?? nombrePaciente,
+            apellidoPaciente: paciente?.apellido ?? apellidoPaciente,
+            rut: paciente?.rut ?? rut,
+            tipo_documento: paciente ? tipoDocumentoDe(paciente.tipo_documento) : tipoDocumento,
+            telefono: paciente?.telefono ?? telefono,
+            email: paciente?.email ?? email,
             motivoBloqueo: "",
             prestacion: "",          // Tipo de consulta (se llena en el drawer)
             modalidad: "presencial", // Modalidad por defecto
@@ -1045,6 +1079,46 @@ function CalendarioContent() {
             x: bounds ? Math.min(bounds.left + 24, window.innerWidth - 320) : centerX,
             y: bounds ? Math.max(bounds.top - 120, 24) : centerY,
         });
+    }
+
+    // "PACIENTE YA EXISTE — AGENDAR AHORA" y "Registrar y Agendar" (modal Nuevo
+    // Paciente): se precarga al paciente y se abre el drawer de reserva en el
+    // próximo slot, como el CTA "Nueva reserva". El paciente recién creado puede
+    // venir sin id_paciente (RUT desconocido no se puede buscar en la base).
+    function agendarPacienteExistente(paciente) {
+        if (!paciente) return;
+
+        setNombrePaciente(paciente.nombre ?? "");
+        setApellidoPaciente(paciente.apellido ?? "");
+        setRut(paciente.rut ?? "");
+        setTipoDocumento(tipoDocumentoDe(paciente.tipo_documento));
+        setTelefono(paciente.telefono ?? "");
+        setEmail(paciente.correo ?? "");
+
+        const { inicio, fin } = proximoSlotDisponible();
+        const pacienteParaFormulario = {
+            nombre: paciente.nombre ?? "",
+            apellido: paciente.apellido ?? "",
+            rut: paciente.rut ?? "",
+            tipo_documento: tipoDocumentoDe(paciente.tipo_documento),
+            telefono: paciente.telefono ?? "",
+            email: paciente.correo ?? "",
+        };
+
+        if (currentView === "panoramica") {
+            panoramicaRef.current?.abrirCreacion({
+                start: inicio,
+                end: fin,
+                paciente: pacienteParaFormulario,
+            });
+            return;
+        }
+
+        abrirPopupSeleccion(
+            { start: inicio, end: fin, bounds: null },
+            null,
+            pacienteParaFormulario
+        );
     }
 
     function abrirPopupReservaExistente(eventoReserva) {
@@ -2601,25 +2675,15 @@ function CalendarioContent() {
                         <button
                             type="button"
                             onClick={() => {
-                                const ahora = new Date();
-                                const h = ahora.getHours();
-                                const m = ahora.getMinutes();
-
-                                // Próximo slot de 30 min redondeado hacia arriba
-                                let sH = m < 30 ? h : h + 1;
-                                let sM = m < 30 ? 30 : 0;
-
-                                // Si no cabe un slot de 30 min dentro de la agenda, usar mañana 09:00
-                                const inicioMin = sH * 60 + sM;
-                                const fueraDiRango = inicioMin < HORA_MINIMA_AGENDA * 60 || inicioMin > HORA_MAXIMA_AGENDA * 60 - 30;
-                                const inicio = new Date(ahora);
-                                if (fueraDiRango) {
-                                    inicio.setDate(inicio.getDate() + 1);
-                                    inicio.setHours(9, 0, 0, 0);
-                                } else {
-                                    inicio.setHours(sH, sM, 0, 0);
+                                const { inicio, fin } = proximoSlotDisponible();
+                                if (currentView === "panoramica") {
+                                    // En panorámica el drawer de la grilla no existe:
+                                    // se abre el formulario propio de esa vista.
+                                    if (!panoramicaRef.current?.abrirCreacion({ start: inicio, end: fin })) {
+                                        toast.error("No hay agendas visibles para crear la reserva.");
+                                    }
+                                    return;
                                 }
-                                const fin = new Date(inicio.getTime() + 30 * 60000);
                                 abrirPopupSeleccion({ start: inicio, end: fin, bounds: null });
                             }}
                             className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl px-6 py-2.5 text-[13px] font-semibold text-white shadow-sm transition-all hover:shadow-md active:scale-[0.98] sm:w-auto sm:min-w-[180px]" style={{ backgroundColor: "#007AFF" }}
@@ -2648,6 +2712,17 @@ function CalendarioContent() {
                             aria-label="Ir a lista de pacientes"
                         >
                             <span>Pacientes</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setModalNuevoPaciente(true)}
+                            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-600 shadow-sm transition-all hover:border-[#E5F0FF] hover:bg-[#EBF4FF] hover:text-[#007AFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF] focus-visible:ring-offset-2"
+                            aria-label="Registrar nuevo paciente"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                            </svg>
+                            <span>Registrar Paciente</span>
                         </button>
                         {canSeeFichasClinicas && (
                         <button
@@ -2843,6 +2918,7 @@ function CalendarioContent() {
                            columna por profesional. No es una vista de react-big-calendar;
                            reutiliza el drawer, las cards y los endpoints existentes. ── */
                         <VistaPanoramicaDiaria
+                            ref={panoramicaRef}
                             fecha={currentDate}
                             listaProfesionales={listaProfesionales}
                             idProfesionalRestringido={idProfesionalAgendaActiva}
@@ -3352,6 +3428,12 @@ function CalendarioContent() {
                 padding: 0 !important;
             }
         `}</style>
+
+            <NuevoPacienteModal
+                abierto={modalNuevoPaciente}
+                onCerrar={() => setModalNuevoPaciente(false)}
+                alAgendarExistente={agendarPacienteExistente}
+            />
             </div>
         </div>
     );

@@ -24,7 +24,7 @@
  *  - reservaVisibleConFiltros (lib/estadosReserva) para los chips de estado.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { fetchConCarga as fetch } from "@/lib/fetchConCarga";
 import { toast } from "react-hot-toast";
 import { AppointmentCard } from "@/Componentes/AppointmentCard";
@@ -398,7 +398,7 @@ function CuerpoProfesional({
 }
 
 // ── Vista completa ──────────────────────────────────────────────────────────
-export function VistaPanoramicaDiaria({
+function VistaPanoramicaDiariaBase({
     fecha,
     listaProfesionales = [],
     idProfesionalRestringido = "",
@@ -431,7 +431,7 @@ export function VistaPanoramicaDiaria({
     // que la grilla los siembra al hacer clic en un slot — así el dato sobrevive
     // al cambio de vista (grilla ↔ panorámica) y al salto entre agendas/columnas.
     pacientePrecargado = null,
-}) {
+}, ref) {
     const API = process.env.NEXT_PUBLIC_API_URL;
     const [reservas, setReservas] = useState([]);
     const [bloqueos, setBloqueos] = useState([]);
@@ -595,6 +595,20 @@ export function VistaPanoramicaDiaria({
         return mapa;
     }, [listaProfesionales]);
 
+    // Columnas visibles (agenda propia si el perfil está restringido, o el
+    // catálogo completo): es el orden en que se dibujan y la que consulta el
+    // handle imperativo para decidir dónde abrir una creación externa.
+    const columnasVisibles = useMemo(() => {
+        if (idProfesionalRestringido) {
+            const id = normalizarId(idProfesionalRestringido);
+            return [{ id, nombre: nombreProfesionalPorId.get(id) || "Mi agenda" }];
+        }
+        return (listaProfesionales ?? []).map((profesional) => ({
+            id: normalizarId(profesional.id_profesional),
+            nombre: String(profesional.nombreProfesional ?? "").trim() || "Sin box",
+        }));
+    }, [idProfesionalRestringido, listaProfesionales, nombreProfesionalPorId]);
+
     const datosPorDia = useMemo(() => {
         const vacio = { columnas: [], citasPorColumna: new Map(), bloqueosPorColumna: new Map(), totalCitas: 0, totalBloqueos: 0, fueraDeHorario: 0 };
         if (!claveDia) return vacio;
@@ -734,7 +748,7 @@ export function VistaPanoramicaDiaria({
         };
     }
 
-    function abrirCreacionEnColumna(idColumna, nombreColumna, start, end) {
+    function abrirCreacionEnColumna(idColumna, nombreColumna, start, end, form = null) {
         onDescartarSeleccionTemporal?.();
         setSeleccion({
             modo: "create",
@@ -749,9 +763,44 @@ export function VistaPanoramicaDiaria({
                 estadoReserva: "reservada",
                 id_reserva: null,
             },
-            form: formularioCreacionVacio(),
+            form: form || formularioCreacionVacio(),
         });
     }
+
+    // ── Handle imperativo ──────────────────────────────────────────────────
+    // El CTA "Nueva reserva" (y "Agendar ahora"/"Registrar y Agendar") viven en
+    // calendario/page.jsx, que NO renderiza el drawer de la grilla en esta vista:
+    // el botón les expone el formulario propio de la panorámica. `paciente`
+    // sobreescribe la precarga (los setters del calendario aún no habrían
+    // refrescado la prop al mismo tick). Sin columnas visibles no hay dónde
+    // crear: devuelve false para que el llamador lo informe.
+    useImperativeHandle(ref, () => ({
+        abrirCreacion({ start, end, paciente = null } = {}) {
+            const columna = columnasVisibles[0];
+            if (!columna) return false;
+            const base = formularioCreacionVacio();
+            abrirCreacionEnColumna(
+                columna.id,
+                columna.nombre,
+                start,
+                end,
+                paciente
+                    ? {
+                        ...base,
+                        nombrePaciente: paciente.nombre ?? base.nombrePaciente,
+                        apellidoPaciente: paciente.apellido ?? base.apellidoPaciente,
+                        rut: paciente.rut ?? base.rut,
+                        tipo_documento: paciente.tipo_documento
+                            ? tipoDocumentoDe(paciente.tipo_documento)
+                            : base.tipo_documento,
+                        telefono: paciente.telefono ?? base.telefono,
+                        email: paciente.email ?? base.email,
+                    }
+                    : null
+            );
+            return true;
+        },
+    }));
 
     async function confirmarCreacion() {
         if (seleccion?.modo !== "create") return;
@@ -1591,3 +1640,7 @@ export function VistaPanoramicaDiaria({
         </div>
     );
 }
+
+// forwardRef: el calendario pasa un ref para abrir el formulario de creación
+// propio de esta vista — el drawer de la grilla no se renderiza en panorámica.
+export const VistaPanoramicaDiaria = forwardRef(VistaPanoramicaDiariaBase);

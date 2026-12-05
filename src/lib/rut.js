@@ -81,6 +81,9 @@ export function validarDocumento({ tipo = TIPOS_DOCUMENTO.RUT, valor }) {
 export function formatearDocumento(valor, tipo = TIPOS_DOCUMENTO.RUT) {
   const texto = String(valor ?? "").trim();
   if (!texto) return "";
+  // Paciente sin RUT conocido (marcador guardado en BD): se muestra como
+  // "Sin registro" en las tablas, nunca el marcador crudo.
+  if (texto.replace(/\s/g, "").toUpperCase() === "RUTDESCONOCIDO") return "";
   if (esDocumentoExtranjero(tipo)) return limpiarPasaporte(texto);
   if (/[a-jl-z]/i.test(texto)) return texto;
   const limpio = limpiarRut(texto);
