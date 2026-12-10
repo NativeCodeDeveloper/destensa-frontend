@@ -1,6 +1,6 @@
 "use client"
 import { fetchConCarga as fetch } from "@/lib/fetchConCarga";
-import {useState, useEffect} from "react";
+import {useState, useEffect, useRef} from "react";
 import Link from "next/link";
 import {useParams} from "next/navigation";
 import ToasterClient from "@/Componentes/ToasterClient";
@@ -28,8 +28,14 @@ export default function AgendaDetalle() {
     const [estadoReserva, setEstadoReserva] = useState("");
     const [mensajeEliminacion, setmensajeEliminacion] = useState("");
     const [confirmarEliminacion, setConfirmarEliminacion] = useState(false);
+    // Contador de cargas: si el id de la URL cambia mientras una respuesta sigue
+    // en vuelo (App Router reutiliza esta instancia entre ids), la respuesta
+    // vieja llega tarde y no debe pintar los datos del paciente ANTERIOR — el
+    // widget de recordatorio sale de dataReservaId.
+    const cargaDetalleRef = useRef(0);
 
     async function seleccionarEspecifica(id_reserva) {
+        const cargaId = ++cargaDetalleRef.current;
         try {
 
             const res = await fetch(`${API}/reservaPacientes/seleccionarEspecifica`, {
@@ -48,6 +54,7 @@ export default function AgendaDetalle() {
 
                 const dataEspecifica = await res.json();
 
+                if (cargaId !== cargaDetalleRef.current) return;
                 if (Array.isArray(dataEspecifica)) {
                     setDataReservaId(dataEspecifica);
                 } else {
@@ -60,8 +67,11 @@ export default function AgendaDetalle() {
     }
 
     useEffect(() => {
-        seleccionarEspecifica(id_reserva)
-    }, [])
+        // Recarga cuando el id cambia (no solo al montar): navegación con la
+        // instancia viva no debe seguir mostrando la reserva anterior.
+        setDataReservaId([]);
+        if (id_reserva) seleccionarEspecifica(id_reserva)
+    }, [id_reserva])
 
 
     async function eliminadoLogicoReserva(id_reserva) {
@@ -238,6 +248,8 @@ export default function AgendaDetalle() {
                             key={id_reserva}
                             email={dataReservaId[0]?.email}
                             telefono={dataReservaId[0]?.telefono}
+                            // Cita vencida (fecha anterior a hoy) → recordatorio bloqueado.
+                            fechaReserva={dataReservaId[0]?.fechaInicio}
                             nombreProfesional={dataReservaId[0]?.nombreProfesional}
                         />
                     </div>

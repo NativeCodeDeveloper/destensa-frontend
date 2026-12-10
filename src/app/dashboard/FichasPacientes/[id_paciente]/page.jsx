@@ -685,7 +685,14 @@ export default function Paciente() {
         }
     }
 
+    // Contador de cargas: si el id de la URL cambia mientras una respuesta sigue
+    // en vuelo, la respuesta del paciente ANTERIOR puede llegar última — sin
+    // este guard pintaría sus datos en toda la carpeta, incluido el popup de
+    // recordatorio que envía a su correo.
+    const cargaPacienteRef = useRef(0);
+
     async function buscarPacientePorId(id_paciente) {
+        const cargaId = ++cargaPacienteRef.current;
         try {
             if (!id_paciente) {
                 return toast.error("No se puede cargar los datos del paciente seleccionado. Debe haber seleccionado el paciente para poder ver el detalle de los datos.");
@@ -704,6 +711,7 @@ export default function Paciente() {
             }
 
             const dataPaciente = await res.json();
+            if (cargaId !== cargaPacienteRef.current) return;
             setDetallePaciente(Array.isArray(dataPaciente) ? dataPaciente : [dataPaciente]);
 
         } catch (error) {
@@ -714,6 +722,9 @@ export default function Paciente() {
 
     useEffect(() => {
         if (!id_paciente) return;
+        // Sin datos mientras carga: los popups (recordatorio, etc.) no deben
+        // quedarse con el paciente que estaba abierto antes del cambio de id.
+        setDetallePaciente([]);
         buscarPacientePorId(id_paciente)
         listarFichasClinicasPaciente(id_paciente)
     }, [id_paciente]);

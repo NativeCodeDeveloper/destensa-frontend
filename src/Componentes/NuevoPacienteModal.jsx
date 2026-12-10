@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { RutInput } from "@/Componentes/RutInput";
 import { PhoneInput } from "@/Componentes/PhoneInput";
 import { TIPOS_DOCUMENTO, esDocumentoExtranjero, limpiarPasaporte, limpiarRut, validarDocumento } from "@/lib/rut";
-import { NOMBRES_PREVISION, previsionIdDesdeNombre } from "@/lib/previsiones";
+import { NOMBRES_PREVISION, previsionDesdeId, previsionIdDesdeNombre } from "@/lib/previsiones";
 import { rutaAgendarPaciente } from "@/lib/agendarPaciente";
 import { buscarPacientePorRut } from "@/lib/buscarPaciente";
 
@@ -121,6 +121,13 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado, alAgen
   const [buscandoPaciente, setBuscandoPaciente] = useState(false);
   const [errorBusqueda, setErrorBusqueda] = useState("");
 
+  // Paciente cargado desde el buscador por nombre: mientras exista, el footer
+  // ofrece "Actualizar y Agendar" sobre esa fila (id_paciente).
+  const [pacienteSeleccionado, setPacienteSeleccionado] = useState(null);
+  // Contador de cargas: si se selecciona otro paciente mientras la respuesta
+  // anterior sigue en vuelo, la vieja llega tarde y no debe pintar nada.
+  const cargaNombreRef = useRef(0);
+
   const panelRef = useRef(null);
   const focoPrevioRef = useRef(null);
 
@@ -158,6 +165,9 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado, alAgen
     setPacienteExistente(null);
     setBuscandoPaciente(false);
     setErrorBusqueda("");
+    setPacienteSeleccionado(null);
+    setNombrePaciente("");
+    setListaPacientes([]);
     focoPrevioRef.current = document.activeElement;
 
     const overflowPrevio = document.body.style.overflow;
@@ -299,8 +309,27 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado, alAgen
     };
   }, [API, esExtranjero, datos.rut]);
 
-  function validarAntesDeEnviar() {
+  // ¿El documento del formulario sigue siendo el del paciente cargado? Se comparan
+  // limpios: la BD puede guardar el RUT con formato distinto al del input.
+  function documentoSinCambios() {
+    if (!pacienteSeleccionado) return false;
+    const limpiar = esExtranjero ? limpiarPasaporte : limpiarRut;
+    return limpiar(datos.rut) === limpiar(pacienteSeleccionado.rut);
+  }
+
+  function validarAntesDeEnviar(opciones = {}) {
     const erroresDetectados = validarPaciente(datos);
+
+    // Al actualizar, un documento antiguo mal cargado no debe bloquear la edición
+    // del resto de los datos si el documento no se tocó (misma regla que usa
+    // paciente/[id_paciente] al guardar).
+    if (
+      opciones.conservarDocumentoOriginal &&
+      erroresDetectados.rut &&
+      documentoSinCambios()
+    ) {
+      delete erroresDetectados.rut;
+    }
 
     if (Object.keys(erroresDetectados).length > 0) {
       setErrores(erroresDetectados);
@@ -313,6 +342,211 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado, alAgen
     }
     return true;
   }
+
+
+
+    const [listaPacientes, setListaPacientes] = useState([])
+    const [nombrePaciente, setNombrePaciente] = useState("")
+    async function buscarPacientesPorNombre(nombreBuscado, { signal } = {}) {
+        const nombre = nombreBuscado.trim();
+
+        if (!nombre) {
+            setListaPacientes([]);
+            return;
+        }
+
+        try {
+            const res = await fetch(`${API}/pacientes/contieneNombre`, {
+                method: "POST",
+                headers: {
+                    Accept: "application/json",
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({nombre}),
+                mode: "cors",
+                cache: "no-cache",
+                signal,
+            });
+
+            // Sin coincidencias el backend responde 400 'sindato': se limpia la
+            // lista para que no queden opciones viejas de una búsqueda anterior.
+            const dataSimilar = res.ok ? await res.json() : null;
+            if (!signal?.aborted) {
+                setListaPacientes(Array.isArray(dataSimilar) ? dataSimilar : []);
+            }
+
+        } catch (err) {
+            if (err.name !== "AbortError") {
+                console.log(err);
+                toast.error("Ha habido un problema en el servidor. Intenta nuevamente o contacta a soporte.");
+            }
+        }
+    }
+
+    // Mismo patrón del chequeo por documento: 350 ms de debounce y
+    // AbortController para no golpear la API con cada tecla.
+    useEffect(() => {
+        const nombre = nombrePaciente.trim();
+
+        if (nombre.length < 4) {
+            setListaPacientes([]);
+            return undefined;
+        }
+
+        const controlador = new AbortController();
+        const temporizador = setTimeout(() => {
+            buscarPacientesPorNombre(nombre, { signal: controlador.signal });
+        }, 350);
+
+        return () => {
+            clearTimeout(temporizador);
+            controlador.abort();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [nombrePaciente]);
+
+
+
+
+  async function buscarPacienteEspecificoPorId(id_paciente) {
+        const cargaId = ++cargaNombreRef.current;
+        try {
+
+            if (id_paciente === null || id_paciente === undefined) {
+                return toast.error("No hay un paciente válido seleccionado.");
+            }
+
+            const res = await fetch(`${API}/pacientes/pacientesEspecifico`, {
+                method: "POST",
+                headers: {
+                    Accept: "application/json",
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    id_paciente: id_paciente,
+                }),
+            });
+
+            if (!res.ok) {
+                throw new Error("Error al buscar paciente.");
+            }
+
+            const respuesta = await res.json();
+            const paciente = Array.isArray(respuesta) ? respuesta[0] : respuesta;
+
+            if (!paciente || typeof paciente !== "object") {
+                throw new Error("No se encontraron los datos del paciente.");
+            }
+
+            // Se seleccionó otro paciente mientras esta respuesta estaba en
+            // vuelo: llega tarde y no debe pisar los datos recién cargados.
+            if (cargaId !== cargaNombreRef.current) return;
+
+            setPacienteSeleccionado(paciente);
+            setDatos({
+                ...ESTADO_INICIAL,
+                nombre: String(paciente.nombre ?? ""),
+                apellido: String(paciente.apellido ?? ""),
+                rut: String(paciente.rut ?? ""),
+                tipo_documento: paciente.tipo_documento ?? TIPOS_DOCUMENTO.RUT,
+                nacimiento: paciente.nacimiento ? String(paciente.nacimiento).slice(0, 10) : "",
+                sexo: String(paciente.sexo ?? ""),
+                prevision: paciente.prevision_id
+                  ? previsionDesdeId(paciente.prevision_id)
+                  : ESTADO_INICIAL.prevision,
+                telefono: String(paciente.telefono ?? ""),
+                correo: String(paciente.correo ?? ""),
+                direccion: String(paciente.direccion ?? ""),
+                pais: String(paciente.pais ?? ""),
+                observacion1: String(paciente.observacion1 ?? ""),
+                medicamentosUsados: String(paciente.medicamentosUsados ?? ""),
+                habitos: String(paciente.habitos ?? ""),
+            });
+            setErrores({});
+            setListaPacientes([]);
+            toast.success("Datos del paciente cargados.");
+        } catch (error) {
+            console.error("Error al buscar paciente:", error);
+            toast.error(error.message || "No fue posible cargar los datos del paciente.");
+        }
+  }
+
+  // POST a /pacientes/pacientesActualizar para el paciente cargado desde el
+  // buscador por nombre y, si el backend acepta los cambios, el modal se cierra
+  // con el paciente precargado para elegir la hora de la reserva (mismo camino
+  // que "Registrar y Agendar"). Mismas convenciones que la inserción: el backend
+  // rechaza campos vacíos y avisa 'duplicado' si el documento ya existe en otro
+  // paciente — en ese caso el modal queda abierto y NO se agenda.
+  async function actualizarYAgendar() {
+    const idPaciente = pacienteSeleccionado?.id_paciente;
+    if (!idPaciente) return;
+    if (!validarAntesDeEnviar({ conservarDocumentoOriginal: true })) return;
+
+    setEnviando("actualizar");
+    try {
+      const res = await fetch(`${API}/pacientes/pacientesActualizar`, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          nombre: datos.nombre.trim(),
+          apellido: datos.apellido.trim(),
+          rut: datos.rut,
+          tipo_documento: datos.tipo_documento,
+          nacimiento: datos.nacimiento || "1900-01-01",
+          sexo: datos.sexo.trim() || "No especifica",
+          prevision_id: previsionIdDesdeNombre(datos.prevision) || previsionIdDesdeNombre("FONASA"),
+          telefono: datos.telefono,
+          correo: datos.correo.trim(),
+          direccion: datos.direccion.trim() || "NO INDICADO",
+          pais: datos.pais.trim() || "NO INDICADO",
+          observacion1: datos.observacion1,
+          apoderado: "",
+          apoderado_rut: "",
+          medicamentosUsados: datos.medicamentosUsados,
+          habitos: datos.habitos,
+          comentariosAdicionales: "",
+          id_paciente: idPaciente,
+        }),
+        mode: "cors",
+      });
+
+      const respuesta = await res.json().catch(() => null);
+
+      if (respuesta?.message === "duplicado") {
+        setErrores({ rut: "Ya existe un paciente registrado con este documento." });
+        toast.error("El documento pertenece a otro paciente. No se puede duplicar.");
+        return;
+      }
+
+      if (!res.ok || respuesta?.message !== true) {
+        toast.error(
+          "No se pudo actualizar el paciente. Intenta nuevamente o contacta a soporte."
+        );
+        return;
+      }
+
+      toast.success("Datos del paciente actualizados. Completa la reserva en la agenda.");
+      await onCreado?.();
+      // El insert no aplica acá (el paciente ya existe): se agenda con los datos
+      // del formulario recién guardados, sin recargar la fila del servidor
+      // porque el modal se cierra de inmediato.
+      agendarConPaciente(pacienteDesdeFormulario());
+    } catch (error) {
+      console.error(error);
+      toast.error(
+        "No se pudo actualizar el paciente. Intenta nuevamente o contacta a soporte."
+      );
+    } finally {
+      setEnviando(null);
+    }
+  }
+
+
+
+
 
   // POST a /pacientes/pacientesInsercion. Devuelve true solo si se creó;
   // los errores (duplicado, fallo del servidor, red) se informan acá dentro.
@@ -428,7 +662,6 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado, alAgen
   // clase que se pasa despues, asi el modal se mantiene monocromo.
   const campoBase =
     "h-11 rounded-xl border-slate-200 placeholder:text-slate-400 focus:border-slate-900";
-
   return createPortal(
     <div data-tour-modal className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
       <div
@@ -456,6 +689,12 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado, alAgen
           <h2 id="nuevo-paciente-titulo" className="text-lg font-semibold tracking-tight text-slate-900">
             Nuevo Paciente
           </h2>
+
+
+
+
+
+
           <button
             type="button"
             onClick={cerrar}
@@ -470,6 +709,55 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado, alAgen
 
         <div className="flex-1 overflow-y-auto overscroll-contain px-6 py-4 sm:px-8">
           <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
+
+
+<Campo
+  etiqueta="Buscar por nombre del paciente"
+  htmlFor="np-buscar-nombre"
+  ancho="sm:col-span-2"
+>
+  <div>
+    <input
+      id="np-buscar-nombre"
+      type="text"
+      list="np-lista-pacientes"
+      value={nombrePaciente}
+      onChange={(event) => {
+        const nombre = event.target.value;
+        setNombrePaciente(nombre);
+        const seleccionado = listaPacientes.find(
+          (paciente) =>
+            `${paciente.nombre ?? ""} ${paciente.apellido ?? ""}`.trim() === nombre
+        );
+        if (seleccionado) {
+          buscarPacienteEspecificoPorId(seleccionado.id_paciente);
+        } else {
+          // Texto libre sin selección: el botón de actualización deja de
+          // ofrecer un paciente que ya no es el del formulario.
+          setPacienteSeleccionado(null);
+        }
+      }}
+      placeholder="Escribe el nombre del paciente"
+      autoComplete="off"
+      className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm"
+    />
+
+    <datalist id="np-lista-pacientes">
+      {listaPacientes.map((paciente, index) => {
+        const nombreCompleto =
+          `${paciente.nombre ?? ""} ${paciente.apellido ?? ""}`.trim();
+
+        return nombreCompleto ? (
+          <option
+            key={paciente.rut ?? `${nombreCompleto}-${index}`}
+            value={nombreCompleto}
+          />
+        ) : null;
+      })}
+    </datalist>
+  </div>
+</Campo>
+
             {/* Documento primero: define si el paciente ya existe o se registra. */}
             <div data-campo="rut" className="space-y-1.5 sm:col-span-2">
               <label className="block text-[13px] font-medium text-slate-700">
@@ -687,6 +975,27 @@ export default function NuevoPacienteModal({ abierto, onCerrar, onCreado, alAgen
           >
             Cancelar
           </button>
+          {pacienteSeleccionado ? (
+            <button
+              type="button"
+              onClick={actualizarYAgendar}
+              disabled={Boolean(enviando)}
+              title={`Actualiza los datos de ${pacienteSeleccionado.nombre ?? ""} ${pacienteSeleccionado.apellido ?? ""} y pasa a elegir la hora`.trim()}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-[14px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
+            >
+              {enviando === "actualizar" ? (
+                <>
+                  <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+                  </svg>
+                  Actualizando y agendando...
+                </>
+              ) : (
+                "Actualizar y Agendar"
+              )}
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={registrar}

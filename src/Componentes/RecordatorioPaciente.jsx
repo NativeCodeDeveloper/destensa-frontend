@@ -15,6 +15,7 @@
 
 import { fetchConCarga as fetch } from "@/lib/fetchConCarga";
 import { telefonoParaWhatsapp } from "@/lib/whatsapp";
+import { claveFechaCivil, hoyCivil } from "@/lib/fechas";
 import { useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
 import { Textarea } from "@/components/ui/textarea";
@@ -66,7 +67,7 @@ function construirPlantilla(tipo, datosEmpresa, nombreProfesional) {
     };
 }
 
-export function RecordatorioPaciente({ email: emailInicial = "", telefono = "", nombreProfesional = "", compact = false, className = "", incrustado = false }) {
+export function RecordatorioPaciente({ email: emailInicial = "", telefono = "", fechaReserva = null, nombreProfesional = "", compact = false, className = "", incrustado = false }) {
     const API = process.env.NEXT_PUBLIC_API_URL;
 
     const [datosEmpresa, setDatosEmpresa] = useState(null);
@@ -115,8 +116,21 @@ export function RecordatorioPaciente({ email: emailInicial = "", telefono = "", 
         setTocado(false);
     }
 
+    // ── Citas vencidas: recordatorio bloqueado ──────────────────────────────
+    // Si la reserva ya pasó (su día civil es anterior al día de hoy en la zona
+    // de la clínica) no se puede recordar por ningún canal — correo ni WhatsApp:
+    // avisar de una cita vencida solo confunde al paciente. `fechaReserva` es
+    // opcional (Date o "AAAA-MM-DD"): los usos sin reserva asociada (ej. popup
+    // de la ficha del paciente) siguen habilitados como siempre.
+    const claveReserva = claveFechaCivil(fechaReserva);
+    const citaVencida = Boolean(claveReserva) && claveReserva < hoyCivil();
+    const mensajeVencida = "La fecha de la cita ya pasó; no se pueden enviar recordatorios de una reserva vencida.";
+
     async function enviarPorCorreo() {
         if (enviando) return;
+        if (citaVencida) {
+            return toast.error(mensajeVencida);
+        }
         if (!asunto || !email || !mensaje) {
             return toast.error("Debe completar el correo, el asunto y el mensaje para enviar el recordatorio.");
         }
@@ -149,6 +163,9 @@ export function RecordatorioPaciente({ email: emailInicial = "", telefono = "", 
     const numeroWhatsapp = telefonoParaWhatsapp(telefono);
 
     function enviarPorWhatsapp() {
+        if (citaVencida) {
+            return toast.error(mensajeVencida);
+        }
         if (!numeroWhatsapp) {
             return toast.error("El paciente no tiene un teléfono registrado.");
         }
@@ -204,11 +221,17 @@ export function RecordatorioPaciente({ email: emailInicial = "", telefono = "", 
                     />
                 </label>
 
+                {citaVencida ? (
+                    <p role="alert" className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-center text-[12px] font-medium text-red-600">
+                        {mensajeVencida}
+                    </p>
+                ) : null}
                 <div className="grid gap-2 sm:grid-cols-2">
                     <button
                         type="button"
                         onClick={enviarPorCorreo}
-                        disabled={enviando}
+                        disabled={enviando || citaVencida}
+                        title={citaVencida ? mensajeVencida : undefined}
                         className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#007AFF] px-5 text-[14px] font-semibold text-white shadow-[0_1px_2px_rgba(0,122,255,0.25)] transition-all duration-200 hover:bg-[#0062CC] active:scale-[0.98] disabled:opacity-50"
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -219,8 +242,8 @@ export function RecordatorioPaciente({ email: emailInicial = "", telefono = "", 
                     <button
                         type="button"
                         onClick={enviarPorWhatsapp}
-                        disabled={!numeroWhatsapp}
-                        title={!numeroWhatsapp ? "El paciente no tiene teléfono registrado" : "Abre WhatsApp con el mensaje redactado"}
+                        disabled={!numeroWhatsapp || citaVencida}
+                        title={citaVencida ? mensajeVencida : !numeroWhatsapp ? "El paciente no tiene teléfono registrado" : "Abre WhatsApp con el mensaje redactado"}
                         className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#1D1D1F] px-5 text-[14px] font-semibold text-white transition-all duration-200 hover:bg-black active:scale-[0.98] disabled:opacity-40"
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="currentColor">
@@ -298,11 +321,17 @@ export function RecordatorioPaciente({ email: emailInicial = "", telefono = "", 
                     />
                 </div>
 
+                {citaVencida ? (
+                    <p role="alert" className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-600">
+                        {mensajeVencida}
+                    </p>
+                ) : null}
                 <div className="flex flex-col gap-2 sm:flex-row">
                     <button
                         type="button"
                         onClick={enviarPorCorreo}
-                        disabled={enviando}
+                        disabled={enviando || citaVencida}
+                        title={citaVencida ? mensajeVencida : undefined}
                         className={`inline-flex flex-1 items-center justify-center gap-2 font-semibold text-white bg-[#007AFF] rounded-lg hover:bg-[#007AFF] transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed ${tamanoBoton}`}
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" className={`shrink-0 ${tamanoIcono}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -313,8 +342,8 @@ export function RecordatorioPaciente({ email: emailInicial = "", telefono = "", 
                     <button
                         type="button"
                         onClick={enviarPorWhatsapp}
-                        disabled={!numeroWhatsapp}
-                        title={!numeroWhatsapp ? "El paciente no tiene teléfono registrado" : "Abre WhatsApp con el mensaje redactado"}
+                        disabled={!numeroWhatsapp || citaVencida}
+                        title={citaVencida ? mensajeVencida : !numeroWhatsapp ? "El paciente no tiene teléfono registrado" : "Abre WhatsApp con el mensaje redactado"}
                         className={`inline-flex flex-1 items-center justify-center gap-2 font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed ${tamanoBoton}`}
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" className={`shrink-0 ${tamanoIcono}`} viewBox="0 0 24 24" fill="currentColor">

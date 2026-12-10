@@ -375,6 +375,12 @@ function CalendarioContent() {
     // Los datos se borran al leerlos: si React vuelve a correr el efecto con el mismo id
     // (modo estricto en desarrollo), no se vuelve a leer ni se vacía lo ya cargado.
     const agendarLeido = useRef(null);
+    // Contador de cargas de reserva: si se clickean dos citas rápido, la
+    // respuesta de la vieja puede llegar después de la de la nueva. Sin este
+    // guard, el estado de página quedaba con el paciente/fechas de la reserva
+    // vieja mientras id_reserva apuntaba a la nueva — y "Cambiar estado"
+    // escribía el paciente equivocado sobre la reserva abierta.
+    const cargaReservaRef = useRef(0);
     // Handle imperativo de la panorámica: en esa vista el drawer de la grilla no
     // se renderiza, así que "Nueva reserva" y los flujos de agendar del modal de
     // paciente le piden abrir SU formulario de creación.
@@ -1148,9 +1154,17 @@ function CalendarioContent() {
         setSelectionDraft({
             start,
             end,
-            profesional: obtenerNombreProfesionalSeleccionado(),
+            // Nombre de la agenda PROPIA de la reserva: con la agenda activa
+            // quedaba mostrando el profesional equivocado cuando el drawer se
+            // abrió desde una notificación de otra agenda.
+            profesional: reserva._nombreProfesional
+                || obtenerNombreProfesionalPorId(reserva.id_profesional, "")
+                || obtenerNombreProfesionalSeleccionado(),
             estadoReserva: reserva.estadoReserva ?? "reservada",
             id_reserva: reserva.id_reserva,
+            // Agenda propia de la reserva: el guardado del drawer respeta el box
+            // original y no reasigna la cita a la agenda activa.
+            id_profesional: normalizarIdProfesional(reserva.id_profesional),
         });
 
         setPopupForm({
@@ -1192,6 +1206,16 @@ function CalendarioContent() {
             const data = await res.json();
             const reserva = Array.isArray(data) ? data[0] : data;
             if (!reserva) return toast.error("No se encontró la reserva de la notificación.");
+
+            // Misma regla de acceso que seleccionarReservaEspecifica: los push son
+            // globales (envío sin filtrar por profesional) y pueden anunciar citas
+            // de agendas que este perfil no puede ver.
+            if (
+                idProfesionalAgendaActiva &&
+                normalizarIdProfesional(reserva.id_profesional) !== idProfesionalAgendaActiva
+            ) {
+                return toast.error("No tienes acceso a esta agenda.");
+            }
 
             const start = convertirAFechaCalendario(reserva.fechaInicio, reserva.horaInicio);
             const end = convertirAFechaCalendario(reserva.fechaFinalizacion, reserva.horaFinalizacion);
@@ -2267,6 +2291,7 @@ function CalendarioContent() {
     }
 
     async function seleccionarReservaEspecifica(id_reserva) {
+        const cargaId = ++cargaReservaRef.current;
         try {
             if (!id_reserva) return toast.error("Debe seleccionar una Reserva");
             const res = await fetch(`${API}/reservaPacientes/seleccionarEspecifica`, {
@@ -2277,6 +2302,8 @@ function CalendarioContent() {
             });
             if (!res.ok) return toast.error("El servidor no responde");
             const data = await res.json();
+            // Llegó tarde la respuesta de una reserva anterior: no pinta nada.
+            if (cargaId !== cargaReservaRef.current) return;
             let reserva = Array.isArray(data) ? data[0] : data;
             if (!reserva) return toast.error("Sin Data");
 
@@ -2316,28 +2343,42 @@ function CalendarioContent() {
         setMontoReserva(""); setMotivoReserva("");
     }
 
+    // Cambia el estado desde los botones rápidos del drawer. Los datos salen del
+    // borrador del drawer (popupForm/selectionDraft), NO del estado de página:
+    // ese se alimenta de la consulta async de seleccionarReservaEspecifica y
+    // podía quedar con el paciente de otra reserva (clics rápidos entre citas),
+    // escribiendo datos equivocados sobre la reserva abierta.
     async function cambiarEstadoRapido(estadoNuevo) {
-        const nombreCompleto = `${nombrePaciente ?? ""} ${apellidoPaciente ?? ""}`.trim();
-        if (!id_reserva || !nombreCompleto) {
+        if (!selectionDraft?.id_reserva || !selectionDraft?.start || !selectionDraft?.end) {
+            return toast.error("Debe seleccionar un paciente para cambiar su estado");
+        }
+        const nombreCompleto = `${popupForm.nombrePaciente ?? ""} ${popupForm.apellidoPaciente ?? ""}`.trim();
+        if (!nombreCompleto) {
             return toast.error("Debe seleccionar un paciente para cambiar su estado");
         }
 
+        // La reserva se guarda en SU agenda, no en la activa: el drawer puede
+        // estar mostrando una reserva de otra agenda (vía notificación ?id_reserva=)
+        // y guardar no debe reasignar la cita de box.
+        const idProfesionalReserva = normalizarIdProfesional(selectionDraft.id_profesional) || id_profesional;
         const actualizado = await actualizarInformacionReserva(
-            nombrePaciente,
-            apellidoPaciente,
-            rut,
-            telefono,
-            email,
-            fechaInicio,
-            horaInicio,
-            fechaFinalizacion,
-            horaFinalizacion,
+            popupForm.nombrePaciente,
+            popupForm.apellidoPaciente,
+            popupForm.rut,
+            popupForm.telefono,
+            popupForm.email,
+            formatearFechaLocal(selectionDraft.start),
+            selectionDraft.start.toTimeString().slice(0, 8),
+            formatearFechaLocal(selectionDraft.end),
+            selectionDraft.end.toTimeString().slice(0, 8),
             estadoNuevo,
-            id_profesional,
-            id_reserva,
-            obtenerNombreProfesionalParaEnvio(id_profesional),
-            monto_reserva,
-            motivo_reserva
+            idProfesionalReserva,
+            selectionDraft.id_reserva,
+            obtenerNombreProfesionalParaEnvio(idProfesionalReserva),
+            popupForm.monto_reserva ?? "",
+            popupForm.motivo_reserva ?? "",
+            popupForm.prevision ?? "",
+            popupForm.comentario ?? ""
         );
 
         if (actualizado) {
@@ -2437,6 +2478,10 @@ function CalendarioContent() {
     async function confirmarActualizacionDesdePopup() {
         if (!selectionDraft?.id_reserva) return;
 
+        // La reserva se guarda en SU agenda, no en la activa: guardar desde el
+        // drawer nunca reasigna la cita de box (vía notificación ?id_reserva= el
+        // drawer puede mostrar una reserva de otro profesional).
+        const idProfesionalReserva = normalizarIdProfesional(selectionDraft.id_profesional) || id_profesional;
         const actualizado = await actualizarInformacionReserva(
             popupForm.nombrePaciente,
             popupForm.apellidoPaciente,
@@ -2448,9 +2493,9 @@ function CalendarioContent() {
             formatearFechaLocal(selectionDraft.end),
             selectionDraft.end.toTimeString().slice(0, 8),
             selectionDraft.estadoReserva || estadoReserva || "reservada",
-            id_profesional,
+            idProfesionalReserva,
             selectionDraft.id_reserva,
-            obtenerNombreProfesionalParaEnvio(id_profesional),
+            obtenerNombreProfesionalParaEnvio(idProfesionalReserva),
             popupForm.monto_reserva ?? "",
             popupForm.motivo_reserva ?? "",
             popupForm.prevision ?? "",

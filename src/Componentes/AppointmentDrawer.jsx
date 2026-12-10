@@ -205,6 +205,9 @@ function InfoSection({ reserva, start, end, formatHora, formatFechaLarga }) {
           key={reserva?.rut || reserva?.email || reserva?.telefono}
           email={reserva?.email}
           telefono={reserva?.telefono}
+          // La fecha de la cita desactiva el recordatorio cuando ya venció
+          // (RecordatorioPaciente bloquea correo y WhatsApp si la fecha pasó).
+          fechaReserva={start}
           nombreProfesional={reserva?.nombreProfesional}
           compact
         />
@@ -1152,6 +1155,8 @@ function FormSection({
           key={selectionDraft?.id_reserva || popupForm.rut || popupForm.email || popupForm.telefono}
           email={popupForm.email}
           telefono={popupForm.telefono}
+          // Igual que en InfoSection: cita vencida → recordatorio bloqueado.
+          fechaReserva={selectionDraft?.start}
           nombreProfesional={selectionDraft?.profesional}
           compact
         />
