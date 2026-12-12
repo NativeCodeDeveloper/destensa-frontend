@@ -1641,7 +1641,11 @@ function CalendarioContent() {
     // de choques que usa el resto de la agenda (isOverlapping → citas + bloqueos existentes) antes
     // de intentar el POST; si igual choca en el backend, esa fecha se cuenta como conflicto y se
     // sigue con las demás. Nunca se sobreescribe ni se duplica una reserva ya existente.
-    async function insertarReservasEnFechasAdicionales(fechasExtra, datosBase) {
+    // opciones.omitirChequeoLocal: mismo criterio que insertarNuevaReserva — se salta
+    // isOverlapping cuando el destino NO es la agenda activa (creación desde la panorámica
+    // en otra columna), porque el chequeo local miraría la agenda equivocada; el backend
+    // vuelve a rechazar el choque y la fecha igual queda contada como conflicto.
+    async function insertarReservasEnFechasAdicionales(fechasExtra, datosBase, opciones = {}) {
         const fechasValidas = Array.isArray(fechasExtra) ? fechasExtra : [];
         if (fechasValidas.length === 0) return;
 
@@ -1681,7 +1685,7 @@ function CalendarioContent() {
             const final = new Date(`${fecha}T${horaFinalizacionStr}`);
 
             // Misma validación que usa el resto de la agenda: choque con citas o con bloqueos.
-            if (isOverlapping(inicio, final)) { conflictos++; continue; }
+            if (!opciones.omitirChequeoLocal && isOverlapping(inicio, final)) { conflictos++; continue; }
 
             const resultado = await crearReservaEnFecha({
                 nombrePaciente, apellidoPaciente, rutLimpio, telefono, correoNormalizado,
@@ -1946,6 +1950,41 @@ function CalendarioContent() {
             }
         );
         if (created) {
+            // Defensa adicional (igual que en la grilla, confirmarAgendamientoDesdePopup):
+            // el botón "Agendar" ya queda deshabilitado en el drawer hasta marcar la casilla
+            // de confirmación, y sin ella no se ejecuta el agendamiento múltiple — nunca
+            // crear varias reservas reales sin que el usuario haya revisado la lista.
+            if (
+                Array.isArray(form.fechasRepeticion) &&
+                form.fechasRepeticion.length > 0 &&
+                form.confirmacionFechasRepeticion
+            ) {
+                await insertarReservasEnFechasAdicionales(form.fechasRepeticion, {
+                    nombrePaciente: form.nombrePaciente,
+                    apellidoPaciente: form.apellidoPaciente,
+                    rutLimpio: normalizarRut(form.rut),
+                    telefono: form.telefono,
+                    correoNormalizado: normalizarCorreoOpcional(form.email),
+                    horaInicioStr: draft.start.toTimeString().slice(0, 8),
+                    horaFinalizacionStr: draft.end.toTimeString().slice(0, 8),
+                    id_profesional: idDestino,
+                    nombreProfesional: nombreDestino,
+                    prestacion: form.prestacion ?? "",
+                    modalidad: form.modalidad ?? "presencial",
+                    monto_reserva: form.monto_reserva ?? "",
+                    motivo_reserva: form.motivo_reserva ?? "",
+                    prevision: form.prevision ?? "",
+                    comentario: form.comentario ?? "",
+                    fechaPrimaria: formatearFechaLocal(draft.start),
+                    tipo_documento: form.tipo_documento,
+                }, {
+                    // El chequeo local de choques mira SOLO la agenda activa: si el destino
+                    // es otra columna mentiría (igual criterio que la inserción principal
+                    // de arriba). El backend vuelve a rechazar el choque real y la fecha
+                    // queda contada como conflicto en el resumen.
+                    omitirChequeoLocal: idDestino !== id_profesional,
+                });
+            }
             // Igual que el camino de la grilla (confirmarAgendamientoDesdePopup):
             // insertarNuevaReserva limpia estos campos al guardar, y acá se
             // reponen para que el mismo paciente siga precargado en la próxima
