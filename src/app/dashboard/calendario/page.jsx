@@ -977,6 +977,26 @@ function CalendarioContent() {
         ));
     }
 
+    // Cambio de agenda (box) de la reserva EN EDICIÓN desde el drawer. El
+    // guardado (confirmarActualizacionDesdePopup y cambiarEstadoRapido) ya lee
+    // selectionDraft.id_profesional — la agenda propia de la reserva — así que
+    // basta actualizar el borrador con el id nuevo y su etiqueta. La categoría
+    // del box nunca difiere (el selector del drawer solo ofrece boxes de la
+    // misma categoría) y los choques los rechaza el backend al guardar.
+    function cambiarProfesionalReservaDrawer(nuevoId) {
+        const idNormalizado = normalizarIdProfesional(nuevoId);
+        if (!idNormalizado) return;
+        setSelectionDraft((prev) => (
+            prev && prev.id_reserva
+                ? {
+                    ...prev,
+                    id_profesional: idNormalizado,
+                    profesional: obtenerNombreProfesionalPorId(idNormalizado, prev.profesional),
+                }
+                : prev
+        ));
+    }
+
     function limpiarSeleccionTemporal() {
         setIdProfesionalPopup("");
         setSelectionPreview(null);
@@ -3412,6 +3432,10 @@ function CalendarioContent() {
                             motivo
                         )}
                         listaProfesionales={listaProfesionales}
+                        // Cambio de agenda (box) en edición. El perfil con agenda
+                        // restringida no recibe el callback: su cita no debe salir de
+                        // su propia agenda.
+                        onCambiarProfesional={idProfesionalAgendaActiva ? undefined : cambiarProfesionalReservaDrawer}
                         listaPrestaciones={listaPrestaciones}
                         // NICODEX: el memo "listaTarifasProfesional" ya resuelve las
                         // tarifas por la categoria de la agenda destino (columna

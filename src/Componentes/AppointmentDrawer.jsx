@@ -30,7 +30,7 @@
  */
 
 import { fetchConCarga as fetch } from "@/lib/fetchConCarga";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { StatusBadge } from "@/Componentes/StatusBadge";
 import { AvatarInitials } from "@/Componentes/AvatarInitials";
@@ -45,6 +45,7 @@ import { MAX_CARACTERES_COMENTARIO_RESERVA, MAX_CARACTERES_MOTIVO_RESERVA } from
 import { useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import { canAccessFichasClinicas, getDashboardRoleFromUser } from "@/lib/dashboard-access";
+import { categoriaExigidaParaMover } from "@/lib/tarifasBox";
 import { Calendar } from "@/components/ui/calendar";
 import { es } from "date-fns/locale";
 import { format } from "date-fns";
@@ -621,6 +622,12 @@ function FormSection({
   listaTarifasProfesional = [],
   onBloquear,
   onCambiarEstado,
+  // Cambio de agenda (box) de la reserva en edición: (id_profesional) => void.
+  // Lo implementan calendario/page.jsx y la vista panorámica sobre su borrador;
+  // sin la prop, la agenda queda como texto fijo (comportamiento anterior).
+  onCambiarProfesional,
+  // Catálogo de agendas para el selector de cambio de agenda en edición.
+  listaProfesionales = [],
   // Rango horario de la agenda, en horas. Llegan desde calendario/page.jsx
   // (HORA_MINIMA_AGENDA / HORA_MAXIMA_AGENDA) para no duplicar el valor aca.
   // Los defaults no restringen: si no llegan, se comporta como antes.
@@ -756,6 +763,40 @@ function FormSection({
     };
   }, [API, esRutDesconocido, esExtranjero, popupForm.rut]);
 
+  // ── Selector de agenda (solo modo edición) ───────────────────────────────
+  // Una cita solo puede pasar a un box de su MISMA categoría (misma regla del
+  // arrastre en la panorámica y del backend "categoriaDistinta"): el selector
+  // solo ofrece los boxes que cumplen, así el usuario nunca elige una opción
+  // imposible. Si el box de origen no tiene categoría (datos antiguos) no se
+  // restringe. El id del draft cambia con cada elección; la categoría es un
+  // conjunto cerrado, así que filtrar contra el box actual es equivalente a
+  // filtrar contra el original.
+  const idProfesionalDraft = selectionDraft?.id_profesional === undefined || selectionDraft?.id_profesional === null
+    ? ""
+    : String(selectionDraft.id_profesional);
+  const opcionesAgendaEdicion = useMemo(() => {
+    if (mode !== "edit" || !onCambiarProfesional) return [];
+    const opciones = (listaProfesionales ?? [])
+      .filter((profesional) => categoriaExigidaParaMover(listaProfesionales, idProfesionalDraft, profesional.id_profesional) === null)
+      .map((profesional) => ({
+        value: String(profesional.id_profesional),
+        label: String(profesional.nombreProfesional ?? "").trim() || "Sin box",
+      }));
+    // Box inactivo (dado de baja) con la cita: no está en el catálogo de agendas
+    // activas; se agrega para que el selector muestre el valor vigente.
+    if (idProfesionalDraft && !opciones.some((opcion) => opcion.value === idProfesionalDraft)) {
+      opciones.unshift({
+        value: idProfesionalDraft,
+        label: String(selectionDraft?.profesional ?? "").trim() || "Box actual",
+      });
+    }
+    return opciones;
+  }, [mode, onCambiarProfesional, listaProfesionales, idProfesionalDraft, selectionDraft?.profesional]);
+  const puedeCambiarAgenda = mode === "edit"
+    && typeof onCambiarProfesional === "function"
+    && Boolean(idProfesionalDraft)
+    && opcionesAgendaEdicion.length > 1;
+
   return (
     <div className="flex flex-col gap-3.5 p-4 sm:p-5">
       {/* Rango de fecha/hora */}
@@ -794,7 +835,25 @@ function FormSection({
             />
 
           </div>
-          {selectionDraft.profesional && (
+          {puedeCambiarAgenda ? (
+            <div>
+              <label className={labelClass}>Lugar de atenci&oacute;n</label>
+              <select
+                value={idProfesionalDraft}
+                onChange={(e) => onCambiarProfesional(e.target.value)}
+                className={selectClass}
+                style={estiloSelect}
+                aria-label="Cambiar la agenda de la reserva"
+              >
+                {opcionesAgendaEdicion.map((opcion) => (
+                  <option key={opcion.value} value={opcion.value}>{opcion.label}</option>
+                ))}
+              </select>
+              <p className="mt-1 text-[11px] text-slate-400">
+                Solo agendas de la misma categor&iacute;a del box actual. Se valida que la hora est&eacute; libre al guardar.
+              </p>
+            </div>
+          ) : selectionDraft.profesional && (
             <p className="text-[12px] text-slate-500">
               Lugar de atenci&oacute;n: <span className="font-semibold text-slate-700">{selectionDraft.profesional}</span>
             </p>
@@ -1206,6 +1265,11 @@ export function AppointmentDrawer({
   onRegistrarPaciente,
   registrandoPaciente = false,
   listaProfesionales = [],
+  // Cambio de agenda (box) de la reserva en edición: (id_profesional) => void.
+  // Lo implementa cada montaje sobre su propio borrador; sin la prop, la
+  // "Lugar de atención" queda como texto fijo (p. ej. perfil con agenda
+  // restringida, donde la cita no debe salir de su agenda).
+  onCambiarProfesional,
   // listaPrestaciones: array de servicios del sistema para el dropdown de tipo de consulta.
   // Se obtiene del endpoint GET /serviciosProfesionales/seleccionarTodosServiciosProfesionales
   // y se pasa desde calendario/page.jsx.
@@ -1403,6 +1467,8 @@ export function AppointmentDrawer({
               onEliminar={onEliminar}
               onBloquear={onBloquear}
               onCambiarEstado={onCambiarEstado}
+              listaProfesionales={listaProfesionales}
+              onCambiarProfesional={onCambiarProfesional}
               listaPrestaciones={listaPrestaciones}
               listaTarifasProfesional={listaTarifasProfesional}
               horaMinima={horaMinima}

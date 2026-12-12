@@ -860,6 +860,9 @@ function VistaPanoramicaDiariaBase({
                 profesional: String(cita._nombreProfesional ?? "").trim() || "Sin box",
                 estadoReserva: cita.estadoReserva ?? "reservada",
                 id_reserva: cita.id_reserva,
+                // Box propio de la cita: lo lee el selector de cambio de agenda
+                // del drawer (igual que el borrador del camino de la grilla).
+                id_profesional: normalizarId(cita.id_profesional),
             },
             form: {
                 nombrePaciente: cita.nombrePaciente ?? "",
@@ -879,6 +882,26 @@ function VistaPanoramicaDiariaBase({
                 confirmacionFechasRepeticion: false,
             },
         });
+    }
+
+    // Cambio de agenda (box) de la cita EN EDICIÓN desde el drawer. El destino
+    // real vive en cita.id_profesional (confirmarActualizacion y cambiarEstado
+    // lo leen de ahí, igual que hayChoque para validar choques en la columna
+    // nueva); el borrador lleva el mismo id para que el selector del drawer
+    // muestre y filtre bien. La categoría no puede diferir: el selector solo
+    // ofrece boxes de la misma categoría del box actual.
+    function cambiarProfesionalSeleccion(nuevoId) {
+        const id = normalizarId(nuevoId);
+        if (!id || seleccion?.modo !== "edit") return;
+        const nombre = String(nombreProfesionalPorId.get(id) ?? "").trim()
+            || seleccion.draft.profesional;
+        setSeleccion((prev) => (
+            prev ? {
+                ...prev,
+                cita: { ...prev.cita, id_profesional: id, _nombreProfesional: nombre },
+                draft: { ...prev.draft, id_profesional: id, profesional: nombre },
+            } : prev
+        ));
     }
 
     function dentroDeRangoAgenda(start, end) {
@@ -1621,6 +1644,9 @@ function VistaPanoramicaDiariaBase({
                     onRegistrarPaciente={onRegistrarPaciente}
                     registrandoPaciente={registrandoPaciente}
                     listaProfesionales={listaProfesionales}
+                    // Cambio de agenda (box) en edición. Perfil restringido a su
+                    // propia agenda: no recibe el callback y el selector no se dibuja.
+                    onCambiarProfesional={idProfesionalRestringido ? undefined : cambiarProfesionalSeleccion}
                     listaPrestaciones={listaPrestaciones}
                     listaTarifasProfesional={tarifasDeBox(todasLasTarifas, listaProfesionales, seleccion.cita.id_profesional)}
                     id_profesional={seleccion.cita.id_profesional}
