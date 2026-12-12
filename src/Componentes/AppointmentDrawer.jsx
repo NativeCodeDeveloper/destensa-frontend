@@ -608,6 +608,13 @@ function FormSection({
   popupForm,
   onPopupFormChange,
   selectionDraft,
+  // Buscador por similitud de nombre (arriba del documento). El estado vive en
+  // el componente principal para que "Limpiar" también borre la búsqueda; acá
+  // llega ya resuelto qué mostrar y qué hacer al elegir un paciente.
+  busquedaNombre = "",
+  onBusquedaNombreChange,
+  resultadosNombre = [],
+  onPacienteDesdeNombre,
   actualizarHora,
   actualizarFecha,
   formatHora,
@@ -867,6 +874,46 @@ function FormSection({
           <p className="text-[12px] font-semibold text-[#007AFF] mb-2.5">
             Datos del paciente
           </p>
+          {/* Buscador por similitud de nombre — mismo patrón del modal "Registrar
+              Paciente": datalist nativo con las coincidencias; al elegir una se
+              cargan sus datos en el formulario. Opcional: se puede escribir el
+              documento a mano como siempre. */}
+          {typeof onBusquedaNombreChange === "function" && (
+            <div>
+              <label className={labelClass}>Buscar paciente por nombre</label>
+              <input
+                type="text"
+                list="ad-lista-pacientes-nombre"
+                value={busquedaNombre}
+                onChange={(event) => {
+                  const texto = event.target.value;
+                  onBusquedaNombreChange(texto);
+                  // Al elegir una opción del datalist el input toma el nombre
+                  // completo: con la coincidencia exacta se cargan los datos.
+                  const coincidencia = resultadosNombre.find(
+                    (paciente) => `${paciente.nombre ?? ""} ${paciente.apellido ?? ""}`.trim() === texto
+                  );
+                  if (coincidencia) onPacienteDesdeNombre?.(coincidencia);
+                }}
+                placeholder="Escribe el nombre del paciente"
+                autoComplete="off"
+                className={inputClass}
+                style={{ colorScheme: "light" }}
+                aria-label="Buscar paciente por nombre y cargar sus datos"
+              />
+              <datalist id="ad-lista-pacientes-nombre">
+                {resultadosNombre.map((paciente, index) => {
+                  const nombreCompleto = `${paciente.nombre ?? ""} ${paciente.apellido ?? ""}`.trim();
+                  return nombreCompleto ? (
+                    <option
+                      key={paciente.id_paciente ?? `${nombreCompleto}-${index}`}
+                      value={nombreCompleto}
+                    />
+                  ) : null;
+                })}
+              </datalist>
+            </div>
+          )}
           <div>
             <div className="mb-1 flex items-center justify-between gap-3">
               <label className="block text-[11px] font-semibold text-slate-500">{esExtranjero ? etiquetaDocumento(popupForm.tipo_documento) : "RUT"}</label>
@@ -1292,6 +1339,12 @@ export function AppointmentDrawer({
 }) {
   const [mounted, setMounted] = useState(false);
   const drawerRef = useRef(null);
+  const API = process.env.NEXT_PUBLIC_API_URL;
+  // Buscador por similitud de nombre del formulario (el mismo del modal
+  // "Registrar Paciente"). Vive acá — y no en FormSection — para que el botón
+  // "Limpiar" también borre la búsqueda y sus resultados.
+  const [busquedaNombre, setBusquedaNombre] = useState("");
+  const [resultadosNombre, setResultadosNombre] = useState([]);
   const { user, isLoaded } = useUser();
   const dashboardRole = getDashboardRoleFromUser(user);
   const canSeeFichasClinicas = isLoaded && canAccessFichasClinicas(dashboardRole);
@@ -1320,6 +1373,67 @@ export function AppointmentDrawer({
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // ── Búsqueda por similitud de nombre ─────────────────────────────────────
+  // Misma mecánica del buscador del modal "Registrar Paciente": 350 ms de
+  // debounce y AbortController para no golpear la API con cada tecla. El
+  // backend (POST /pacientes/contieneNombre) responde 400 'sindato' cuando no
+  // hay coincidencias: se limpia la lista para no mostrar opciones viejas.
+  // Las filas vienen completas (pacienteDatos), así que al elegir una se
+  // cargan los datos directo, sin segunda consulta.
+  useEffect(() => {
+    const nombre = busquedaNombre.trim();
+    if (nombre.length < 4) {
+      setResultadosNombre([]);
+      return undefined;
+    }
+
+    const controlador = new AbortController();
+    const temporizador = window.setTimeout(async () => {
+      try {
+        const respuesta = await fetch(`${API}/pacientes/contieneNombre`, {
+          method: "POST",
+          headers: { Accept: "application/json", "Content-Type": "application/json" },
+          body: JSON.stringify({ nombre }),
+          mode: "cors",
+          cache: "no-cache",
+          signal: controlador.signal,
+        });
+        const datos = respuesta.ok ? await respuesta.json() : null;
+        if (!controlador.signal.aborted) {
+          setResultadosNombre(Array.isArray(datos) ? datos : []);
+        }
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.log(error);
+        }
+      }
+    }, 350);
+
+    return () => {
+      window.clearTimeout(temporizador);
+      controlador.abort();
+    };
+  }, [API, busquedaNombre]);
+
+  // Elección en el buscador: vuelca los datos del paciente en el formulario
+  // (los mismos campos que rellena el chequeo por RUT) y deja el buscador en
+  // blanco. El tipo de documento desconocido cae en RUT, igual que en el resto
+  // de la agenda (tipoDocumentoDe de calendario/page.jsx).
+  function cargarPacienteDesdeNombre(paciente) {
+    if (!paciente) return;
+    onPopupFormChange("nombrePaciente", String(paciente.nombre ?? ""));
+    onPopupFormChange("apellidoPaciente", String(paciente.apellido ?? ""));
+    onPopupFormChange("rut", String(paciente.rut ?? ""));
+    onPopupFormChange(
+      "tipo_documento",
+      esDocumentoExtranjero(paciente.tipo_documento) ? paciente.tipo_documento : TIPOS_DOCUMENTO.RUT
+    );
+    onPopupFormChange("telefono", String(paciente.telefono ?? ""));
+    onPopupFormChange("email", String(paciente.correo ?? ""));
+    setBusquedaNombre("");
+    setResultadosNombre([]);
+  }
 
   // Cerrar con Esc
   useEffect(() => {
@@ -1375,6 +1489,9 @@ export function AppointmentDrawer({
     for (const [campo, valor] of Object.entries(valoresPorDefecto)) {
       onPopupFormChange(campo, valor);
     }
+    // La búsqueda por nombre también es parte del formulario.
+    setBusquedaNombre("");
+    setResultadosNombre([]);
   }
 
   if (!mounted) return null;
@@ -1489,6 +1606,10 @@ export function AppointmentDrawer({
               popupForm={popupForm}
               onPopupFormChange={onPopupFormChange}
               selectionDraft={selectionDraft}
+              busquedaNombre={busquedaNombre}
+              onBusquedaNombreChange={setBusquedaNombre}
+              resultadosNombre={resultadosNombre}
+              onPacienteDesdeNombre={cargarPacienteDesdeNombre}
               actualizarHora={actualizarHora}
               actualizarFecha={actualizarFecha}
               formatHora={formatHora}
