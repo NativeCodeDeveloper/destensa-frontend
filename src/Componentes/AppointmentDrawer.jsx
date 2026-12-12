@@ -1346,6 +1346,37 @@ export function AppointmentDrawer({
   const isViewMode = mode === "view";
   const title = mode === "create" ? "Nueva reserva" : mode === "edit" ? "Editar reserva" : "Detalle de reserva";
 
+  // ── Limpiar formulario (solo creación) ──────────────────────────────────
+  // Vacía los campos escritos (paciente, servicio, monto, previsión, comentario
+  // y fechas de repetición) sin cerrar el drawer ni tocar el horario: sirve para
+  // agendar otro paciente en el mismo slot/columna donde se abrió. El estado
+  // vive en el padre (calendario/page.jsx o la panorámica); onPopupFormChange
+  // es la única puerta de escritura del formulario que expone este drawer, así
+  // que la limpieza se aplica campo por campo con sus valores por defecto.
+  function limpiarFormulario() {
+    if (typeof onPopupFormChange !== "function") return;
+    const valoresPorDefecto = {
+      nombrePaciente: "",
+      apellidoPaciente: "",
+      rut: "",
+      tipo_documento: TIPOS_DOCUMENTO.RUT,
+      telefono: "",
+      email: "",
+      motivoBloqueo: "",
+      prestacion: "",
+      modalidad: "presencial",
+      monto_reserva: "",
+      motivo_reserva: "",
+      prevision: "",
+      comentario: "",
+      fechasRepeticion: [],
+      confirmacionFechasRepeticion: false,
+    };
+    for (const [campo, valor] of Object.entries(valoresPorDefecto)) {
+      onPopupFormChange(campo, valor);
+    }
+  }
+
   if (!mounted) return null;
 
   return createPortal(
@@ -1504,22 +1535,37 @@ export function AppointmentDrawer({
                   // apurado o un día mal seleccionado en el mini-calendario.
                   const requiereConfirmarRepeticion = fechasRepeticion.length > 0 && !popupForm.confirmacionFechasRepeticion;
                   return (
-                    <button
-                      type="button"
-                      data-tour="reserva-guardar"
-                      disabled={requiereConfirmarRepeticion}
-                      onClick={() => {
-                        if (popupForm.motivoBloqueo?.trim()) {
-                          onBloquear?.(popupForm.motivoBloqueo);
-                        } else {
-                          onConfirmar?.();
-                        }
-                      }}
-                      className="h-11 flex-1 rounded-xl bg-[#007AFF] px-4 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#007AFF] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
-                      title={requiereConfirmarRepeticion ? "Revisa y confirma la lista de fechas adicionales antes de agendar" : undefined}
-                    >
-                      {popupForm.motivoBloqueo?.trim() ? "Bloquear horario" : "Agendar"}
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={limpiarFormulario}
+                        className="h-11 flex-1 rounded-xl border border-slate-200 bg-white px-2 text-[13px] font-semibold text-slate-500 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-700 active:scale-[0.99]"
+                        title="Vacía los campos escritos y mantiene el horario seleccionado"
+                      >
+                        <span className="flex items-center justify-center gap-1.5">
+                          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 7.5 12 15l-2.25-2.25M8.06 21.94a1.5 1.5 0 0 1-2.12 0L2.06 18.06a1.5 1.5 0 0 1 0-2.12L15.94 2.06a1.5 1.5 0 0 1 2.12 0l3.88 3.88a1.5 1.5 0 0 1 0 2.12L8.06 21.94Zm-2.12-6.19L11 20.81" />
+                          </svg>
+                          Limpiar
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        data-tour="reserva-guardar"
+                        disabled={requiereConfirmarRepeticion}
+                        onClick={() => {
+                          if (popupForm.motivoBloqueo?.trim()) {
+                            onBloquear?.(popupForm.motivoBloqueo);
+                          } else {
+                            onConfirmar?.();
+                          }
+                        }}
+                        className="h-11 flex-1 rounded-xl bg-[#007AFF] px-4 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#007AFF] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+                        title={requiereConfirmarRepeticion ? "Revisa y confirma la lista de fechas adicionales antes de agendar" : undefined}
+                      >
+                        {popupForm.motivoBloqueo?.trim() ? "Bloquear horario" : "Agendar"}
+                      </button>
+                    </>
                   );
                 })()}
                 {mode === "edit" && (
