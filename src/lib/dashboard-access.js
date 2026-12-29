@@ -343,7 +343,8 @@ const DASHBOARD_ROLE_DETAILS = {
   [ROL_TECNICO]: {
     grupo: "nativecode",
     label: "Técnico NativeCode",
-    description: "Acceso total para dar soporte a la clínica, con su autorización.",
+    description:
+      "Acceso total para dar soporte a la clínica, con su autorización.",
     recommendedFor: "Equipo de NativeCode.",
     access: [
       "Crear usuarios, asignar perfiles y agendas.",
@@ -359,15 +360,17 @@ const DASHBOARD_ROLE_DETAILS = {
   "admin-centro-salud": {
     grupo: "administracion",
     label: "Administrador · Centro de salud",
-    description: "Administra un centro de psicología, kinesiología, nutrición u otras terapias.",
+    description:
+      "Administra un centro de psicología, kinesiología, nutrición u otras terapias.",
     recommendedFor: "Dueño, gerente o jefe administrativo del centro.",
     access: BASE_ADMINISTRADOR_TEXTO,
-    restrictions: [SIN_FICHAS, SIN_USUARIOS],
+    restrictions: [SIN_USUARIOS],
   },
   "admin-clinica-medica": {
     grupo: "administracion",
     label: "Administrador · Clínica médica",
-    description: "Administra una clínica de medicina general, especialidades o matronería.",
+    description:
+      "Administra una clínica de medicina general, especialidades o matronería.",
     recommendedFor: "Dueño, gerente o jefe administrativo de la clínica.",
     access: [...BASE_ADMINISTRADOR_TEXTO, "Catálogo de exámenes clínicos."],
     restrictions: [SIN_FICHAS, SIN_USUARIOS],
@@ -377,7 +380,10 @@ const DASHBOARD_ROLE_DETAILS = {
     label: "Administrador · Clínica odontológica",
     description: "Administra una clínica dental.",
     recommendedFor: "Dueño, gerente o jefe administrativo de la clínica.",
-    access: [...BASE_ADMINISTRADOR_TEXTO, "Presupuestos, tratamientos y categorías."],
+    access: [
+      ...BASE_ADMINISTRADOR_TEXTO,
+      "Presupuestos, tratamientos y categorías.",
+    ],
     restrictions: [SIN_FICHAS, SIN_USUARIOS],
   },
   "admin-centro-oftalmologico": {
@@ -393,7 +399,11 @@ const DASHBOARD_ROLE_DETAILS = {
     label: "Administrador · Centro estético",
     description: "Administra un centro de armonización facial o cosmetología.",
     recommendedFor: "Dueño, gerente o jefe administrativo del centro.",
-    access: [...BASE_ADMINISTRADOR_TEXTO, "Presupuestos, tratamientos y categorías.", "Stock, pedidos y cupones."],
+    access: [
+      ...BASE_ADMINISTRADOR_TEXTO,
+      "Presupuestos, tratamientos y categorías.",
+      "Stock, pedidos y cupones.",
+    ],
     restrictions: [SIN_FICHAS, SIN_USUARIOS],
   },
   "admin-clinica": {
@@ -401,57 +411,103 @@ const DASHBOARD_ROLE_DETAILS = {
     label: "Administrador · Multiespecialidad",
     description: "Administra un centro con varias especialidades.",
     recommendedFor: "Dueño, gerente o jefe administrativo de un centro mixto.",
-    access: [...BASE_ADMINISTRADOR_TEXTO, "Catálogo de exámenes, presupuestos, tratamientos y categorías.", "Stock, pedidos y cupones."],
+    access: [
+      ...BASE_ADMINISTRADOR_TEXTO,
+      "Catálogo de exámenes, presupuestos, tratamientos y categorías.",
+      "Stock, pedidos y cupones.",
+    ],
     restrictions: [SIN_FICHAS, SIN_USUARIOS],
   },
 
   "profesional-salud": {
     grupo: "profesionales",
     label: "Profesional de salud",
-    description: "Psicología, kinesiología, nutrición, fonoaudiología, terapia ocupacional o enfermería.",
-    recommendedFor: "Profesionales que registran atenciones sin emitir recetas ni exámenes.",
+    description:
+      "Psicología, kinesiología, nutrición, fonoaudiología, terapia ocupacional o enfermería.",
+    recommendedFor:
+      "Profesionales que registran atenciones sin emitir recetas ni exámenes.",
     access: [...BASE_PROFESIONAL_TEXTO, "Certificados e indicaciones."],
-    restrictions: ["No emite recetas ni órdenes de exámenes.", "No ve montos ni configuración."],
+    restrictions: [
+      "No emite recetas ni órdenes de exámenes.",
+      "No ve montos ni configuración.",
+    ],
   },
   "profesional-medico": {
     grupo: "profesionales",
     label: "Médico",
     description: "Medicina general y especialidades médicas.",
     recommendedFor: "Médicos que atienden y emiten documentación clínica.",
-    access: [...BASE_PROFESIONAL_TEXTO, "Recetas médicas (impresión para firma de puño y letra).", "Órdenes de exámenes."],
-    restrictions: ["No accede a odontograma ni presupuestos.", "No ve montos ni configuración."],
+    access: [
+      ...BASE_PROFESIONAL_TEXTO,
+      "Recetas médicas (impresión para firma de puño y letra).",
+      "Órdenes de exámenes.",
+    ],
+    restrictions: [
+      "No accede a odontograma ni presupuestos.",
+      "No ve montos ni configuración.",
+    ],
   },
   "profesional-odontologo": {
     grupo: "profesionales",
     label: "Odontólogo",
     description: "Odontología general y especialidades.",
-    recommendedFor: "Odontólogos que atienden y preparan planes de tratamiento.",
-    access: [...BASE_PROFESIONAL_TEXTO, "Odontograma.", "Presupuestos y cotizaciones.", "Recetas y órdenes de exámenes."],
-    restrictions: ["El periodontograma aún no está habilitado.", "No administra configuración ni contenido web."],
+    recommendedFor:
+      "Odontólogos que atienden y preparan planes de tratamiento.",
+    access: [
+      ...BASE_PROFESIONAL_TEXTO,
+      "Odontograma.",
+      "Presupuestos y cotizaciones.",
+      "Recetas y órdenes de exámenes.",
+    ],
+    restrictions: [
+      "El periodontograma aún no está habilitado.",
+      "No administra configuración ni contenido web.",
+    ],
   },
   "profesional-matrona": {
     grupo: "profesionales",
     label: "Matrona",
     description: "Obstetricia y ginecología.",
     recommendedFor: "Matronas y matrones.",
-    access: [...BASE_PROFESIONAL_TEXTO, "Recetas (impresión para firma de puño y letra).", "Órdenes de exámenes."],
-    restrictions: ["No accede a odontograma ni presupuestos.", "No ve montos ni configuración."],
+    access: [
+      ...BASE_PROFESIONAL_TEXTO,
+      "Recetas (impresión para firma de puño y letra).",
+      "Órdenes de exámenes.",
+    ],
+    restrictions: [
+      "No accede a odontograma ni presupuestos.",
+      "No ve montos ni configuración.",
+    ],
   },
   "profesional-oftalmologia": {
     grupo: "profesionales",
     label: "Oftalmología",
     description: "Oftalmólogo o tecnólogo médico.",
     recommendedFor: "Profesionales de la visión.",
-    access: [...BASE_PROFESIONAL_TEXTO, "Receta de lentes (impresión para firma de puño y letra).", "Órdenes de exámenes."],
-    restrictions: ["No accede a odontograma ni presupuestos.", "No ve montos ni configuración."],
+    access: [
+      ...BASE_PROFESIONAL_TEXTO,
+      "Receta de lentes (impresión para firma de puño y letra).",
+      "Órdenes de exámenes.",
+    ],
+    restrictions: [
+      "No accede a odontograma ni presupuestos.",
+      "No ve montos ni configuración.",
+    ],
   },
   "profesional-estetica": {
     grupo: "profesionales",
     label: "Estética",
     description: "Armonización facial y cosmetología.",
     recommendedFor: "Profesionales de medicina estética.",
-    access: [...BASE_PROFESIONAL_TEXTO, "Presupuestos y cotizaciones.", "Consultar tratamientos."],
-    restrictions: ["No emite recetas ni órdenes de exámenes.", "No administra configuración ni contenido web."],
+    access: [
+      ...BASE_PROFESIONAL_TEXTO,
+      "Presupuestos y cotizaciones.",
+      "Consultar tratamientos.",
+    ],
+    restrictions: [
+      "No emite recetas ni órdenes de exámenes.",
+      "No administra configuración ni contenido web.",
+    ],
   },
 
   [ROL_RECEPCION]: {
@@ -464,7 +520,10 @@ const DASHBOARD_ROLE_DETAILS = {
       "Registrar pacientes y ver sus datos administrativos.",
       "Cotizaciones.",
     ],
-    restrictions: [SIN_FICHAS, "No emite documentos clínicos ni ve configuración."],
+    restrictions: [
+      SIN_FICHAS,
+      "No emite documentos clínicos ni ve configuración.",
+    ],
   },
   [ROL_SUSPENDIDO]: {
     grupo: "operacion",
