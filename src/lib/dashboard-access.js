@@ -151,7 +151,19 @@ const rutas = (...grupos) => grupos.flatMap((g) => R[g]);
 // Base común de todo profesional: su agenda, sus pacientes y fichas, su firma y su tarjeta.
 const BASE_PROFESIONAL = ["base", "panel", "agenda", "pacientes", "fichas", "firma", "profesionales", "procedimientos"];
 // Base común de todo administrador: lo administrativo, sin el contenido clínico.
-const BASE_ADMINISTRADOR = ["base", "panel", "agenda", "pacientes", "cotizaciones", "finanzas", "configuracion", "plantillas", "web", "procedimientos"];
+const BASE_ADMINISTRADOR = [
+  "base",
+  "panel",
+  "agenda",
+  "pacientes",
+  "fichas",
+  "cotizaciones",
+  "finanzas",
+  "configuracion",
+  "plantillas",
+  "web",
+  "procedimientos",
+];
 
 const routeMatchersByRole = {
   "profesional-salud": rutas(...BASE_PROFESIONAL),
